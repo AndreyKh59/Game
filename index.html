@@ -1,0 +1,3004 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scream Run</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: Georgia, 'Times New Roman', serif;
+        }
+
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(ellipse at 50% 50%,
+                #0d0000 0%,
+                #060000 40%,
+                #000 100%);
+            position: relative;
+        }
+
+        /* Slow-breathing blood-red aura */
+        body::after {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(ellipse at 50% 50%,
+                rgba(50, 0, 0, 0.18) 0%,
+                transparent 70%);
+            animation: auraPulse 8s ease-in-out infinite;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        @keyframes auraPulse {
+            0%, 100% { opacity: 0.15; }
+            50%      { opacity: 0.9; }
+        }
+
+        /* ===== Page Layout ===== */
+        .page {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100vh;
+            padding: 0 10px;
+            position: relative;
+            z-index: 1;
+            gap: 12px;
+        }
+
+        /* ===== Title ===== */
+        .title {
+            font-size: clamp(1.4rem, 3.2vw, 2.8rem);
+            font-weight: 400;
+            letter-spacing: 0.55em;
+            text-indent: 0.55em;
+            text-transform: uppercase;
+            color: #8b0000;
+            text-shadow:
+                0 0 10px rgba(139, 0, 0, 0.7),
+                0 0 30px rgba(139, 0, 0, 0.35),
+                0 0 60px rgba(139, 0, 0, 0.12);
+            animation: titleGlow 4s ease-in-out infinite;
+            user-select: none;
+            flex-shrink: 0;
+            text-align: center;
+        }
+
+        @keyframes titleGlow {
+            0%, 100% {
+                text-shadow:
+                    0 0 8px rgba(180, 0, 0, 0.5),
+                    0 0 20px rgba(139, 0, 0, 0.2),
+                    0 0 40px rgba(100, 0, 0, 0.05);
+            }
+            50% {
+                text-shadow:
+                    0 0 18px rgba(220, 0, 0, 1),
+                    0 0 50px rgba(180, 0, 0, 0.6),
+                    0 0 100px rgba(139, 0, 0, 0.3);
+            }
+        }
+
+        /* ===== Canvas Frame ===== */
+        .canvas-frame {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            min-height: 0;
+        }
+
+        .canvas-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 1280px;
+            aspect-ratio: 16 / 9;
+            max-height: 100%;
+            border: 2px solid #1a0505;
+            border-radius: 3px;
+            background: #000;
+            animation: frameGlow 6s ease-in-out infinite;
+            box-shadow:
+                0 0 1px rgba(139, 0, 0, 0.5),
+                0 0 12px rgba(139, 0, 0, 0.1),
+                inset 0 0 40px rgba(0, 0, 0, 0.85);
+        }
+
+        @keyframes frameGlow {
+            0%, 100% {
+                box-shadow:
+                    0 0 1px rgba(139, 0, 0, 0.5),
+                    0 0 12px rgba(139, 0, 0, 0.08),
+                    inset 0 0 40px rgba(0, 0, 0, 0.85);
+            }
+            50% {
+                box-shadow:
+                    0 0 2px rgba(180, 0, 0, 0.7),
+                    0 0 22px rgba(139, 0, 0, 0.18),
+                    inset 0 0 40px rgba(0, 0, 0, 0.85);
+            }
+        }
+
+        /* Corner accents */
+        .corner {
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            pointer-events: none;
+            z-index: 2;
+        }
+        .corner-tl { top: -1px; left: -1px; border-top: 2px solid rgba(139, 0, 0, 0.55); border-left: 2px solid rgba(139, 0, 0, 0.55); }
+        .corner-tr { top: -1px; right: -1px; border-top: 2px solid rgba(139, 0, 0, 0.55); border-right: 2px solid rgba(139, 0, 0, 0.55); }
+        .corner-bl { bottom: -1px; left: -1px; border-bottom: 2px solid rgba(139, 0, 0, 0.55); border-left: 2px solid rgba(139, 0, 0, 0.55); }
+        .corner-br { bottom: -1px; right: -1px; border-bottom: 2px solid rgba(139, 0, 0, 0.55); border-right: 2px solid rgba(139, 0, 0, 0.55); }
+
+        /* Canvas fills wrapper */
+        canvas#c {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* ===== Polaroid Side Photos ===== */
+        .photos-col {
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0;
+            width: clamp(130px, 16vw, 200px);
+            height: 100vh;
+            user-select: none;
+            position: relative;
+        }
+        .polaroid {
+            box-shadow: 2px 3px 12px rgba(0,0,0,0.6);
+            transition: transform 0.4s ease, box-shadow 0.4s ease;
+            cursor: default;
+            position: relative;
+            overflow: hidden;
+        }
+        .polaroid img {
+            display: block;
+            width: 100%;
+            height: auto;
+            filter: contrast(0.9) brightness(0.85) saturate(0.8);
+        }
+        /* Blood overlay — hidden by default */
+        .blood-overlay {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            transition: opacity 0.6s ease;
+            pointer-events: none;
+            z-index: 2;
+        }
+        .polaroid:hover .blood-overlay {
+            opacity: 1;
+        }
+        .polaroid:hover {
+            transform: scale(1.06) rotate(0deg) !important;
+            box-shadow:
+                3px 5px 20px rgba(80,0,0,0.4),
+                0 0 2px rgba(139,0,0,0.3);
+        }
+        /* Unique blood patterns per photo — edges & drips */
+        .blood-1 {
+            background:
+                /* top-left drip */
+                radial-gradient(ellipse 6px 18px at 3% 5%, rgba(140,0,0,0.9) 30%, transparent 100%),
+                radial-gradient(ellipse 3px 12px at 8% 0%, rgba(120,0,0,0.7) 25%, transparent 100%),
+                /* top-right smear */
+                radial-gradient(ellipse 20px 5px at 88% 2%, rgba(150,0,0,0.8) 30%, transparent 100%),
+                radial-gradient(ellipse 5px 10px at 95% 8%, rgba(130,0,0,0.85) 25%, transparent 100%),
+                /* bottom-left pool */
+                radial-gradient(ellipse 25px 8px at 5% 96%, rgba(160,0,0,0.85) 30%, transparent 100%),
+                radial-gradient(ellipse 4px 15px at 2% 85%, rgba(140,0,0,0.7) 25%, transparent 100%),
+                /* right edge drip */
+                radial-gradient(ellipse 4px 22px at 98% 45%, rgba(135,0,0,0.9) 25%, transparent 100%);
+        }
+        .blood-2 {
+            background:
+                /* left edge long drip */
+                radial-gradient(ellipse 5px 28px at 1% 30%, rgba(150,0,0,0.85) 25%, transparent 100%),
+                radial-gradient(ellipse 3px 16px at 4% 60%, rgba(130,0,0,0.75) 25%, transparent 100%),
+                /* top edge smear */
+                radial-gradient(ellipse 30px 4px at 40% 1%, rgba(145,0,0,0.8) 25%, transparent 100%),
+                radial-gradient(ellipse 8px 5px at 60% 3%, rgba(155,0,0,0.9) 30%, transparent 100%),
+                /* bottom-right corner */
+                radial-gradient(ellipse 15px 20px at 92% 94%, rgba(140,0,0,0.85) 30%, transparent 100%),
+                radial-gradient(ellipse 5px 12px at 97% 80%, rgba(125,0,0,0.7) 25%, transparent 100%);
+        }
+        .blood-3 {
+            background:
+                /* right side splatter */
+                radial-gradient(ellipse 8px 6px at 96% 20%, rgba(160,0,0,0.9) 30%, transparent 100%),
+                radial-gradient(ellipse 12px 5px at 90% 15%, rgba(140,0,0,0.7) 25%, transparent 100%),
+                radial-gradient(ellipse 3px 14px at 99% 35%, rgba(130,0,0,0.8) 25%, transparent 100%),
+                /* bottom drip */
+                radial-gradient(ellipse 18px 6px at 30% 98%, rgba(145,0,0,0.85) 30%, transparent 100%),
+                radial-gradient(ellipse 4px 20px at 35% 88%, rgba(135,0,0,0.75) 25%, transparent 100%),
+                /* left corner */
+                radial-gradient(ellipse 10px 10px at 2% 95%, rgba(150,0,0,0.8) 30%, transparent 100%);
+        }
+        .blood-4 {
+            background:
+                /* top drip down */
+                radial-gradient(ellipse 5px 25px at 70% 0%, rgba(140,0,0,0.85) 25%, transparent 100%),
+                radial-gradient(ellipse 4px 18px at 75% 3%, rgba(125,0,0,0.7) 25%, transparent 100%),
+                /* left edge smear */
+                radial-gradient(ellipse 6px 15px at 0% 55%, rgba(155,0,0,0.9) 25%, transparent 100%),
+                radial-gradient(ellipse 3px 10px at 3% 70%, rgba(140,0,0,0.75) 25%, transparent 100%),
+                /* bottom-right */
+                radial-gradient(ellipse 20px 8px at 85% 97%, rgba(145,0,0,0.85) 30%, transparent 100%),
+                radial-gradient(ellipse 6px 5px at 78% 95%, rgba(130,0,0,0.7) 30%, transparent 100%);
+        }
+        .blood-5 {
+            background:
+                /* left-top corner pool */
+                radial-gradient(ellipse 18px 15px at 4% 4%, rgba(150,0,0,0.9) 30%, transparent 100%),
+                radial-gradient(ellipse 3px 20px at 1% 18%, rgba(135,0,0,0.8) 25%, transparent 100%),
+                /* right edge drips */
+                radial-gradient(ellipse 4px 18px at 98% 65%, rgba(140,0,0,0.85) 25%, transparent 100%),
+                radial-gradient(ellipse 3px 12px at 95% 80%, rgba(125,0,0,0.7) 25%, transparent 100%),
+                /* bottom */
+                radial-gradient(ellipse 12px 6px at 50% 99%, rgba(155,0,0,0.8) 30%, transparent 100%),
+                radial-gradient(ellipse 5px 10px at 55% 92%, rgba(140,0,0,0.75) 25%, transparent 100%);
+        }
+        .blood-6 {
+            background:
+                /* top smear */
+                radial-gradient(ellipse 25px 4px at 20% 2%, rgba(145,0,0,0.8) 30%, transparent 100%),
+                radial-gradient(ellipse 5px 15px at 15% 0%, rgba(130,0,0,0.85) 25%, transparent 100%),
+                /* right-bottom corner */
+                radial-gradient(ellipse 14px 18px at 94% 92%, rgba(155,0,0,0.9) 30%, transparent 100%),
+                radial-gradient(ellipse 4px 22px at 98% 78%, rgba(140,0,0,0.8) 25%, transparent 100%),
+                /* left drip */
+                radial-gradient(ellipse 5px 16px at 2% 40%, rgba(135,0,0,0.75) 25%, transparent 100%),
+                /* bottom-left */
+                radial-gradient(ellipse 8px 5px at 8% 97%, rgba(150,0,0,0.85) 30%, transparent 100%);
+        }
+
+        /* ===== Center Column ===== */
+        .center-col {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex: 1;
+            min-width: 0;
+            max-height: 100vh;
+            gap: 6px;
+        }
+
+        /* ===== Footer ===== */
+        .controls {
+            margin-top: 4px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: clamp(0.55rem, 1vw, 0.78rem);
+            color: rgba(120, 100, 100, 0.45);
+            letter-spacing: 0.12em;
+            user-select: none;
+            flex-shrink: 0;
+            text-align: center;
+        }
+
+        .controls span {
+            color: rgba(139, 80, 80, 0.55);
+        }
+
+        /* ===== Reduced Motion ===== */
+        @media (prefers-reduced-motion: reduce) {
+            .title, .canvas-wrapper, body::after {
+                animation: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="page">
+        <div class="photos-col">
+            <div class="polaroid" style="position: absolute; top: 3%; left: 5%; transform: rotate(-8deg); width: 75%;">
+                <img src="sprites/polaroid1.png" alt="">
+                <div class="blood-overlay blood-1"></div>
+            </div>
+            <div class="polaroid" style="position: absolute; top: 35%; left: 15%; transform: rotate(4deg); width: 70%;">
+                <img src="sprites/polaroid3.png" alt="">
+                <div class="blood-overlay blood-3"></div>
+            </div>
+            <div class="polaroid" style="position: absolute; top: 68%; left: 2%; transform: rotate(-3deg); width: 80%;">
+                <img src="sprites/polaroid5.png" alt="">
+                <div class="blood-overlay blood-5"></div>
+            </div>
+        </div>
+        <div class="center-col">
+            <h1 class="title">SCREAM RUN</h1>
+            <div class="canvas-frame">
+                <div class="canvas-wrapper">
+                    <span class="corner corner-tl"></span>
+                    <span class="corner corner-tr"></span>
+                    <span class="corner corner-bl"></span>
+                    <span class="corner corner-br"></span>
+                    <canvas id="c"></canvas>
+                </div>
+            </div>
+            <footer class="controls">
+                <span>&larr; &rarr;</span> Move &ensp;&middot;&ensp; <span>&uarr; / Space</span> Jump &ensp;&middot;&ensp; <span>E</span> Interact &ensp;&middot;&ensp; <span>Esc</span> Pause
+            </footer>
+        </div>
+        <div class="photos-col">
+            <div class="polaroid" style="position: absolute; top: 8%; left: 8%; transform: rotate(6deg); width: 72%;">
+                <img src="sprites/polaroid2.png" alt="">
+                <div class="blood-overlay blood-2"></div>
+            </div>
+            <div class="polaroid" style="position: absolute; top: 40%; left: 3%; transform: rotate(-5deg); width: 78%;">
+                <img src="sprites/polaroid4.png" alt="">
+                <div class="blood-overlay blood-4"></div>
+            </div>
+            <div class="polaroid" style="position: absolute; top: 72%; left: 12%; transform: rotate(3deg); width: 68%;">
+                <img src="sprites/polaroid6.png" alt="">
+                <div class="blood-overlay blood-6"></div>
+            </div>
+        </div>
+    </div>
+    <script>
+        const canvas = document.getElementById('c');
+        const ctx = canvas.getContext('2d');
+
+        const W = 1280;
+        const H = 720;
+        canvas.width = W;
+        canvas.height = H;
+
+        // Offscreen canvas для темноты
+        const darkCanvas = document.createElement('canvas');
+        darkCanvas.width = W;
+        darkCanvas.height = H;
+        const darkCtx = darkCanvas.getContext('2d');
+        // === СПРАЙТЫ ПЕРСОНАЖА ===
+        const spriteStay = new Image();
+        const spriteGo1 = new Image();
+        const spriteGo2 = new Image();
+        const spriteJump = new Image();
+        const spriteDie1 = new Image();
+        const spriteDie2 = new Image();
+        const spriteDie3 = new Image();
+        spriteStay.src = 'sprites/stay.png';
+        spriteGo1.src = 'sprites/go1.png';
+        spriteGo2.src = 'sprites/go2.png';
+        spriteJump.src = 'sprites/jump.png';
+        spriteDie1.src = 'sprites/die1.png';
+        spriteDie2.src = 'sprites/die2.png';
+        spriteDie3.src = 'sprites/die3.png';
+
+        let spritesLoaded = false;
+        let spritesReady = 0;
+        [spriteStay, spriteGo1, spriteGo2, spriteJump, spriteDie1, spriteDie2, spriteDie3].forEach(img => {
+            img.onload = () => { spritesReady++; if (spritesReady >= 7) spritesLoaded = true; };
+        });
+
+        // === ФОН КОМНАТ ===
+        const bgBedroom = new Image();
+        bgBedroom.src = 'sprites/bg-bedroom.png';
+        const bgLivingroom = new Image();
+        bgLivingroom.src = 'sprites/bg-livingroom.png';
+        const bgKitchen = new Image();
+        bgKitchen.src = 'sprites/bg-kitchen.png';
+        const bgCorridor = new Image();
+        bgCorridor.src = 'sprites/bg-corridor.png';
+        const bgEntrance = new Image();
+        bgEntrance.src = 'sprites/bg-entrance.png';
+        const roomBgs = [bgBedroom, bgLivingroom, bgKitchen, bgCorridor, bgEntrance];
+
+        // Деревянная текстура
+        const woodTex = new Image();
+        woodTex.src = 'sprites/wood.png';
+
+        // Спрайты мебели
+        const spriteSofa = new Image();
+        spriteSofa.src = 'sprites/sofa.png';
+        const spriteKrovat = new Image();
+        spriteKrovat.src = 'sprites/krovat.png';
+        const spriteTumba = new Image();
+        spriteTumba.src = 'sprites/tumba.png';
+        const spriteKomod = new Image();
+        spriteKomod.src = 'sprites/komod.png';
+        const spriteShkaf = new Image();
+        spriteShkaf.src = 'sprites/shkaf.png';
+        const spriteBookcase = new Image();
+        spriteBookcase.src = 'sprites/bookcase.png';
+        const spriteCoffeetable = new Image();
+        spriteCoffeetable.src = 'sprites/coffeetable.png';
+        const spriteKreslo = new Image();
+        spriteKreslo.src = 'sprites/kreslo.png';
+        const spriteRefrigerator = new Image();
+        spriteRefrigerator.src = 'sprites/refrigerator.png';
+        const spriteStol = new Image();
+        spriteStol.src = 'sprites/stol.png';
+        const spriteStul = new Image();
+        spriteStul.src = 'sprites/stul.png';
+        const spriteTaburet = new Image();
+        spriteTaburet.src = 'sprites/taburet.png';
+        const spriteMirror = new Image();
+        spriteMirror.src = 'sprites/mirror.png';
+        const spriteObuvnica = new Image();
+        spriteObuvnica.src = 'sprites/obuvnica.png';
+
+        // Спрайты уровней 2 и 3
+        const spriteDoor = new Image();
+        spriteDoor.src = 'sprites/door.png';
+        const spriteBench = new Image();
+        spriteBench.src = 'sprites/bench.png';
+        const spriteSprinkler = new Image();
+        spriteSprinkler.src = 'sprites/sprinkler.png';
+        const spriteElectro = new Image();
+        spriteElectro.src = 'sprites/electro.png';
+        const spriteBin = new Image();
+        spriteBin.src = 'sprites/bin.png';
+        const spriteBigContainer = new Image();
+        spriteBigContainer.src = 'sprites/bigcontainer.png';
+        const spritePhone = new Image();
+        spritePhone.src = 'sprites/phone.png';
+
+        // Полицейский (финал уровня 3)
+        const spritePolice = new Image();
+        spritePolice.src = 'sprites/police.png';
+
+        // Телефон в спальне (уровень 1)
+        const spriteBedroomPhone = new Image();
+        spriteBedroomPhone.src = 'sprites/bedroom-phone.png';
+
+        // Звук звонка телефона
+        const phoneRingSound = new Audio('sprites/phone-ring.mp3');
+        phoneRingSound.loop = true;
+        phoneRingSound.volume = 0.5;
+
+        // Звук попадания ножом
+        const hitSound = new Audio('sprites/hit2.mp3');
+        hitSound.volume = 0.8;
+
+        // Крик жертвы при попадании
+        const screamSound = new Audio('sprites/hit1.mp3');
+        screamSound.volume = 0.9;
+
+        // Звук закрытой двери
+        const doorLockedSound = new Audio('sprites/door-locked.mp3');
+        doorLockedSound.volume = 0.7;
+
+        // Звук набора номера (полиция, уровень 3)
+        const phoneDialSound = new Audio('sprites/phone-dial.mp3');
+        phoneDialSound.loop = true;
+        phoneDialSound.volume = 0.6;
+
+        // Звук поиска предметов
+        const searchSound = new Audio('sprites/search.mp3');
+        searchSound.loop = true;
+        searchSound.volume = 0.9;
+
+        // Голосовые линии диалога
+        const dialogVoices = [
+            new Audio('sprites/dialog1.mp3'), // Алло? Кто это?
+            new Audio('sprites/dialog2.mp3'), // Привет... Я вижу тебя...
+            new Audio('sprites/dialog3.mp3'), // Что?! Кто говорит?!
+            new Audio('sprites/dialog4.mp3')  // Поиграем? БЕГИ!
+        ];
+        // Громкость: девушка громче, маньяк тише
+        dialogVoices[0].volume = 0.7; // девушка
+        dialogVoices[1].volume = 0.6; // маньяк
+        dialogVoices[2].volume = 0.7; // девушка
+        dialogVoices[3].volume = 0.6; // маньяк
+
+        // Фоновая музыка (включается после диалога с маньяком)
+        const bgMusic = new Audio('sprites/bg-music.mp3');
+        bgMusic.loop = true;
+        bgMusic.volume = 0.15;
+
+        // Звук прыжка (генерируем через Web Audio API)
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playJumpSound() {
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(120, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(60, audioCtx.currentTime + 0.12);
+                gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+                osc.start(audioCtx.currentTime);
+                osc.stop(audioCtx.currentTime + 0.12);
+            } catch(e) {}
+        }
+
+        // Иконки HUD
+        const spriteHeart = new Image();
+        spriteHeart.src = 'sprites/heart.png';
+        const spriteKey = new Image();
+        spriteKey.src = 'sprites/key.png';
+
+        // Фон парка (уровень 2)
+        const bgPark = new Image();
+        bgPark.src = 'sprites/bg-park.png';
+
+        // Фон города (уровень 3)
+        const bgCity = new Image();
+        bgCity.src = 'sprites/bg-city.png';
+        const bgCityDark = new Image();
+        bgCityDark.src = 'sprites/bg-city-dark.png';
+
+        // === СПРАЙТЫ МАНЬЯКА ===
+        const mSpriteStay = new Image();
+        const mSpriteGo1 = new Image();
+        const mSpriteGo2 = new Image();
+        const mSpriteGo3 = new Image();
+        const mSpriteShot1 = new Image();
+        const mSpriteShot2 = new Image();
+        mSpriteStay.src = 'sprites/maniac/stay.png';
+        mSpriteGo1.src = 'sprites/maniac/go1.png';
+        mSpriteGo2.src = 'sprites/maniac/go2.png';
+        mSpriteGo3.src = 'sprites/maniac/go3.png';
+        mSpriteShot1.src = 'sprites/maniac/shot1.png';
+        mSpriteShot2.src = 'sprites/maniac/shot2.png';
+
+        let maniacSpritesLoaded = false;
+        let maniacSpritesReady = 0;
+        [mSpriteStay, mSpriteGo1, mSpriteGo2, mSpriteGo3, mSpriteShot1, mSpriteShot2].forEach(img => {
+            img.onload = () => { maniacSpritesReady++; if (maniacSpritesReady >= 6) maniacSpritesLoaded = true; };
+        });
+
+        // Константы отрисовки маньяка (спрайты 815x751 — те же что и игрок)
+        const M_DRAW_H = 120;
+        const M_DRAW_W = Math.round(815 * (M_DRAW_H / 751));
+        const M_FOOT_OFFSET = 12;
+        // Анимация маньяка
+        let mWalkFrame = 0;
+        let mWalkTimer = 0;
+        let mAttackFrame = 0;
+        let mAttackTimer = 0;
+        let mFacingRight = true;
+        const M_WALK_FRAME_DUR = 10;
+        const M_ATTACK_FRAME_DUR = 8;
+        const M_ATTACK_RANGE = 80;
+
+
+        const SPRITE_W = 815;
+        const SPRITE_H = 751;
+        const DRAW_H = 100;
+        const DRAW_W = Math.round(SPRITE_W * (DRAW_H / SPRITE_H));
+        const FOOT_OFFSET = 12; // отступ вниз чтобы ноги не летали
+
+        // Offscreen canvas для покраснения спрайта
+        const tintCanvas = document.createElement('canvas');
+        tintCanvas.width = DRAW_W;
+        tintCanvas.height = DRAW_H;
+        const tintCtx = tintCanvas.getContext('2d');
+        let walkFrame = 0;
+        let walkTimer = 0;
+        let facingRight = true;
+        // Смерть — анимация из 3 кадров
+        let dying = false;
+        let deathFrame = 0;
+        let deathTimer = 0;
+        const DEATH_FRAME_DURATION = 30;
+
+        // === ФИКСИРОВАННЫЙ ТАЙМСТЕП (delta-time независимая от частоты экрана) ===
+        const TICK_RATE = 1000 / 60; // 60 обновлений в секунду
+        let lastTime = 0;
+        let accumulator = 0;
+
+
+        function drawSpriteTinted(sprite, x, y, w, h, tintAlpha) {
+            tintCtx.clearRect(0, 0, w, h);
+            tintCtx.globalCompositeOperation = 'source-over';
+            tintCtx.drawImage(sprite, 0, 0, w, h);
+            tintCtx.globalCompositeOperation = 'source-atop';
+            tintCtx.fillStyle = 'rgba(255,30,30,' + tintAlpha + ')';
+            tintCtx.fillRect(0, 0, w, h);
+            tintCtx.globalCompositeOperation = 'source-over';
+            ctx.drawImage(tintCanvas, x, y, w, h);
+        }
+
+        const GRAVITY = 0.55;
+        const SPEED = 4.5;
+        const JUMP = -11;
+        const WALL = 20;
+        const FLOOR_Y = H - WALL;
+        const INV_TIME = 90;
+
+        const keys = {};
+        const justPressed = {};
+        window.addEventListener('keydown', e => {
+            if (gameState !== 'playing') return;
+            if (!keys[e.code]) justPressed[e.code] = true;
+            keys[e.code] = true;
+            if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyD'].includes(e.code)) e.preventDefault();
+            if (e.code === 'Escape' && !dying && !won && !gameOver) {
+                paused = !paused;
+            }
+        });
+        window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+        function aabb(a, b) {
+            return a.x < b.x + b.w && a.x + a.w > b.x &&
+                   a.y < b.y + b.h && a.y + a.h > b.y;
+        }
+        function distTo(obj) {
+            const px = player.x + player.w / 2, py = player.y + player.h / 2;
+            const ox = obj.x + obj.w / 2, oy = obj.y + obj.h / 2;
+            return Math.abs(px - ox) + Math.abs(py - oy);
+        }
+
+        // =============================================
+        let level = 1;
+        let won = false;
+        let gameOver = false;
+
+        let solids = [];
+        let obstacles = [];
+        let hidingSpots = [];
+        let searchables = [];
+        let slowZones = [];
+        let exit = {};
+        let roomNames = [];
+        let ROOM_W = 1280;
+        let MAP_W = 1280;
+        let maniacDelay = 300;
+        let maniacSpeedWander = 0.8;
+        let maniacSpeedChase = 2.0;
+        let maniacVision = 500;
+
+        const player = {
+            x: 60, y: FLOOR_Y - 110,
+            w: 40, h: 110,
+            vx: 0, vy: 0,
+            grounded: false,
+            lives: 3, invTimer: 0,
+            hiding: false,
+            hideRef: null,
+            speedMod: 1
+        };
+
+        const maniac = {
+            x: -100, y: FLOOR_Y - 120,
+            w: 55, h: 120,
+            active: false, timer: 0,
+            chasing: false,
+            attacking: false,
+            wanderDir: 1, wanderTimer: 0,
+            prevX: -100
+        };
+
+        let hasKey = false;
+        let canSearch = false;
+        let nearSearchable = null;
+        let searchHoldTimer = 0;
+        const SEARCH_HOLD_TIME = 120; // 2 секунды при 60 тиков/сек
+        let nearHidingSpot = null;
+        let nearExit = false;
+        let nearDoor = false;
+        let doorOpen = false;
+        let searchMsg = '';
+        let searchMsgTimer = 0;
+        let doorNoKeyMsg = 0;
+
+        // Уровень 3
+        let lightOn = true;
+        let lightOffAt = 0;
+        let electricPanel = null;
+        let policeStation = null;
+        let stationTimerActive = false;
+        let stationTimer = 0;
+        let stationOpen = false;
+        let nearPanel = false;
+        let nearStation = false;
+        let nearBin = null;
+        let hideTimer = 0;           // таймер пребывания в укрытии (кадры)
+        const HIDE_MAX = 600;         // 10 секунд = 600 кадров
+
+        // Телефон (уровень 3) — зажать E 3 секунды
+        let phoneHoldTimer = 0;
+        const PHONE_HOLD_TIME = 180;  // 3 секунды
+        let phoneCalled = false;
+
+        // Анимация поливалки (уровень 2)
+        let sprinklerTimer = 0;
+
+        // Мерцание света (уровень 3)
+        let flickerShowDark = false;
+
+        // Искры из электрощита (уровень 3)
+        let sparks = [];
+
+        // Кровь при ударах маньяка
+        let bloodParticles = [];
+
+        // Пауза
+        let paused = false;
+
+        // Таймер прохождения (рейтинг)
+        let gameStartTime = 0;
+        let wonTime = 0; // зафиксированное время при победе
+        let wonRatingSaved = false;
+
+        // Телефон в спальне (уровень 1)
+        let bedroomPhone = null;        // {x, y, w, h} — позиция телефона
+        let phoneRinging = false;       // телефон звонит
+        let phonePickedUp = false;      // трубку сняли
+        let phoneRingStarted = false;   // звонок уже начался (через 3 сек)
+        let nearBedroomPhone = false;   // игрок рядом с телефоном
+
+        // Диалог (уровень 1 — после снятия трубки)
+        let dialogueActive = false;
+        let dialogueLines = [];
+        let dialogueIndex = 0;
+        let dialogueTimer = 0;
+        let dialogueDone = false;       // диалог завершён — маньяк появляется
+        const DIALOGUE_LINE_DUR = 150; // 2.5 секунды на фразу
+        const DIALOGUE_PAUSE_DUR = 30; // 0.5 сек пауза между фразами
+        let dialoguePause = false;
+        let dialoguePauseTimer = 0;
+
+        // Таблица рейтингов (localStorage)
+        function getRatings() {
+            try { return JSON.parse(localStorage.getItem('screamRunRatings') || '[]'); }
+            catch(e) { return []; }
+        }
+        function saveRating(time, rank) {
+            const ratings = getRatings();
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('ru') + ' ' + now.toLocaleTimeString('ru', {hour:'2-digit',minute:'2-digit'});
+            ratings.push({ time: time, rank: rank, date: dateStr });
+            if (ratings.length > 20) ratings.shift();
+            localStorage.setItem('screamRunRatings', JSON.stringify(ratings));
+        }
+        function clearRatings() {
+            localStorage.removeItem('screamRunRatings');
+        }
+
+        // Главное меню
+        let gameState = 'menu'; // 'menu' | 'loading' | 'playing' | 'ratings'
+        let menuBtnHover = false;
+        let ratingBtnHover = false;
+        // Загрузка
+        let loadingStart = 0;
+        const LOADING_DURATION = 3000; // 3 секунды
+        let loadAnimFrame = 0;
+        let loadAnimTimer = 0;
+        const menuBtn = { x: W / 2 - 120, y: H / 2 + 60, w: 240, h: 60 };
+        const ratingBtn = { x: W / 2 - 120, y: H / 2 + 135, w: 240, h: 50 };
+        let mouseX = 0, mouseY = 0;
+        // Частицы для атмосферы меню
+        let menuParticles = [];
+        for (let i = 0; i < 50; i++) {
+            menuParticles.push({
+                x: Math.random() * W,
+                y: Math.random() * H,
+                vx: (Math.random() - 0.5) * 0.5,
+                vy: -Math.random() * 0.8 - 0.2,
+                size: Math.random() * 2 + 0.5,
+                alpha: Math.random() * 0.4 + 0.1
+            });
+        }
+
+        canvas.addEventListener('mousemove', e => {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = W / rect.width;
+            const scaleY = H / rect.height;
+            mouseX = (e.clientX - rect.left) * scaleX;
+            mouseY = (e.clientY - rect.top) * scaleY;
+            menuBtnHover = (mouseX >= menuBtn.x && mouseX <= menuBtn.x + menuBtn.w &&
+                            mouseY >= menuBtn.y && mouseY <= menuBtn.y + menuBtn.h);
+            ratingBtnHover = (mouseX >= ratingBtn.x && mouseX <= ratingBtn.x + ratingBtn.w &&
+                              mouseY >= ratingBtn.y && mouseY <= ratingBtn.y + ratingBtn.h);
+        });
+        canvas.addEventListener('click', e => {
+            if (gameState === 'menu' && menuBtnHover) {
+                gameState = 'loading';
+                loadingStart = performance.now();
+                loadAnimFrame = 0;
+                loadAnimTimer = 0;
+            }
+            if (gameState === 'menu' && ratingBtnHover) {
+                gameState = 'ratings';
+            }
+            // Кнопки на экране финальной победы (уровень 3)
+            if (gameState === 'playing' && won && level === 3) {
+                // Кнопка "Переиграть"
+                const replayBtn = { x: W / 2 - 210, y: H / 2 + 70, w: 190, h: 50 };
+                const exitBtn = { x: W / 2 + 20, y: H / 2 + 70, w: 190, h: 50 };
+                if (mouseX >= replayBtn.x && mouseX <= replayBtn.x + replayBtn.w &&
+                    mouseY >= replayBtn.y && mouseY <= replayBtn.y + replayBtn.h) {
+                    // Переиграть — начать заново
+                    stopAllSounds();
+                    gameState = 'loading';
+                    loadingStart = performance.now();
+                    loadAnimFrame = 0;
+                    loadAnimTimer = 0;
+                    won = false;
+                    gameOver = false;
+                    paused = false;
+                }
+                if (mouseX >= exitBtn.x && mouseX <= exitBtn.x + exitBtn.w &&
+                    mouseY >= exitBtn.y && mouseY <= exitBtn.y + exitBtn.h) {
+                    // Выход — главное меню
+                    stopAllSounds();
+                    gameState = 'menu';
+                    won = false;
+                    gameOver = false;
+                    paused = false;
+                }
+            }
+            // Кнопка "Назад" в рейтингах
+            if (gameState === 'ratings') {
+                const backBtn = { x: W / 2 - 80, y: H - 70, w: 160, h: 45 };
+                if (mouseX >= backBtn.x && mouseX <= backBtn.x + backBtn.w &&
+                    mouseY >= backBtn.y && mouseY <= backBtn.y + backBtn.h) {
+                    gameState = 'menu';
+                }
+            }
+        });
+        function stopAllSounds() {
+            phoneRingSound.pause(); phoneRingSound.currentTime = 0;
+            bgMusic.pause(); bgMusic.currentTime = 0;
+            hitSound.pause(); hitSound.currentTime = 0;
+            screamSound.pause(); screamSound.currentTime = 0;
+            doorLockedSound.pause(); doorLockedSound.currentTime = 0;
+            phoneDialSound.pause(); phoneDialSound.currentTime = 0;
+            searchSound.pause(); searchSound.currentTime = 0;
+            dialogVoices.forEach(v => { v.pause(); v.currentTime = 0; });
+        }
+
+        const cam = { x: 0 };
+
+        // === Инициализация уровня ===
+        function initLevel(lvl) {
+            level = lvl;
+            solids = [];
+            obstacles = [];
+            hidingSpots = [];
+            searchables = [];
+            slowZones = [];
+            hasKey = false;
+            canSearch = false;
+            nearSearchable = null;
+            searchHoldTimer = 0;
+            nearHidingSpot = null;
+            nearBin = null;
+            hideTimer = 0;
+            nearExit = false;
+            nearDoor = false;
+            doorOpen = false;
+            won = false;
+            searchMsg = '';
+            searchMsgTimer = 0;
+            doorNoKeyMsg = 0;
+            player.hiding = false;
+            player.hideRef = null;
+            player.speedMod = 1;
+            dying = false;
+            deathFrame = 0;
+            deathTimer = 0;
+            maniac.active = false;
+            maniac.timer = 0;
+            maniac.chasing = false;
+            maniac.attacking = false;
+            maniac.wanderDir = 1;
+            maniac.wanderTimer = 0;
+            maniac.prevX = -100;
+            mWalkFrame = 0;
+            mWalkTimer = 0;
+            mAttackFrame = 0;
+            mAttackTimer = 0;
+            cam.x = 0;
+            lightOn = true;
+            lightOffAt = 0;
+            electricPanel = null;
+            policeStation = null;
+            stationTimerActive = false;
+            stationTimer = 0;
+            stationOpen = false;
+            nearPanel = false;
+            nearStation = false;
+            phoneHoldTimer = 0;
+            phoneCalled = false;
+            sprinklerTimer = 0;
+            flickerShowDark = false;
+            sparks = [];
+            bloodParticles = [];
+            // gameStartTime НЕ сбрасываем — он общий на всю игру
+            wonTime = 0;
+            wonRatingSaved = false;
+            paused = false;
+            bedroomPhone = null;
+            phoneRinging = false;
+            phonePickedUp = false;
+            phoneRingStarted = false;
+            nearBedroomPhone = false;
+            dialogueActive = false;
+            dialogueLines = [];
+            dialogueIndex = 0;
+            dialogueTimer = 0;
+            dialogueDone = false;
+            dialoguePause = false;
+            dialoguePauseTimer = 0;
+            phoneRingSound.pause();
+            phoneRingSound.currentTime = 0;
+
+            if (lvl === 1) initLevel1();
+            else if (lvl === 2) initLevel2();
+            else if (lvl === 3) initLevel3();
+        }
+
+        // =============================================
+        // === УРОВЕНЬ 1: ДОМ ===
+        // =============================================
+        function initLevel1() {
+            const FY = FLOOR_Y;
+            ROOM_W = 1280;
+            MAP_W = 5 * ROOM_W;
+            maniacDelay = 99999; // маньяк появится только после диалога
+            maniacSpeedWander = 0.8;
+            maniacSpeedChase = 2.8;
+            maniacVision = 1280;
+            roomNames = ['Спальня', 'Гостиная', 'Кухня', 'Коридор', 'Прихожая'];
+            player.x = 60; player.y = FLOOR_Y - 110;
+            maniac.x = -100; maniac.y = FLOOR_Y - 120;
+
+            bedroomPhone = { x: 445, y: FLOOR_Y - 87 - 35, w: 40, h: 35 };
+
+            solids.push({ x: 0, y: FLOOR_Y, w: MAP_W, h: WALL });
+            solids.push({ x: 0, y: 0, w: MAP_W, h: WALL });
+            solids.push({ x: 0, y: 0, w: WALL, h: H });
+            solids.push({ x: MAP_W - WALL, y: 0, w: WALL, h: H });
+            for (let i = 1; i < 5; i++) {
+                solids.push({ x: i * ROOM_W, y: 0, w: WALL, h: FY - 170 });
+            }
+
+            // --- Спальня (комната 1: x 0-1280) ---
+            obstacles.push({ x: 60, y: FY - 63, w: 160, h: 63, label: 'Кровать', hide: true, sprite: 'кровать', sw: 200, sh: 63 });
+            obstacles.push({ x: 420, y: FY - 87, w: 90, h: 87, label: 'Тумбочка', hide: false, sprite: 'тумба', sw: 120, sh: 87 });
+            obstacles.push({ x: 620, y: FY - 115, w: 100, h: 115, label: 'Комод', hide: false, sprite: 'комод', sw: 140, sh: 115 });
+            obstacles.push({ x: 860, y: FY - 178, w: 70, h: 178, label: 'Шкаф', hide: true, sprite: 'шкаф', sw: 90, sh: 178 });
+
+            // --- Гостиная (комната 2: x 1280-2560) ---
+            obstacles.push({ x: 1420, y: FY - 112, w: 140, h: 112, label: 'Диван', hide: true, sprite: 'sofa', sw: 250, sh: 112 });
+            obstacles.push({ x: 1700, y: FY - 120, w: 70, h: 120, label: 'Кресло', hide: false, sprite: 'kreslo', sw: 150, sh: 120 });
+            obstacles.push({ x: 1880, y: FY - 52, w: 150, h: 52, label: 'Журн. стол', hide: false, sprite: 'coffeetable', sw: 200, sh: 52 });
+            obstacles.push({ x: 2140, y: FY - 120, w: 70, h: 120, label: 'Кресло 2', hide: false, sprite: 'kreslo', sw: 150, sh: 120 });
+            obstacles.push({ x: 2380, y: FY - 166, w: 70, h: 166, label: 'Книжный шкаф', hide: false, sprite: 'bookcase', sw: 100, sh: 166 });
+            // --- Кухня (комната 3: x 2560-3840) ---
+            obstacles.push({ x: 2620, y: FY - 61, w: 50, h: 61, label: 'Табурет', hide: false, sprite: 'taburet', sw: 70, sh: 61 });
+            obstacles.push({ x: 2780, y: FY - 103, w: 50, h: 103, label: 'Стул лев.', hide: false, sprite: 'stul', sw: 70, sh: 103 });
+            obstacles.push({ x: 2950, y: FY - 96, w: 150, h: 96, label: 'Столешница', hide: false, sprite: 'stol', sw: 200, sh: 96 });
+            obstacles.push({ x: 3240, y: FY - 103, w: 50, h: 103, label: 'Стул прав.', hide: false, sprite: 'stul', sw: 70, sh: 103 });
+            obstacles.push({ x: 3400, y: FY - 164, w: 70, h: 164, label: 'Холодильник', hide: false, sprite: 'refrigerator', sw: 90, sh: 164 });
+            // --- Коридор (комната 4: x 3840-5120) ---
+            obstacles.push({ x: 3920, y: FY - 87, w: 90, h: 87, label: 'Тумба', hide: false, sprite: 'тумба', sw: 120, sh: 87 });
+            obstacles.push({ x: 4130, y: FY - 115, w: 100, h: 115, label: 'Комод', hide: false, sprite: 'комод', sw: 140, sh: 115 });
+            obstacles.push({ x: 4360, y: FY - 87, w: 90, h: 87, label: 'Тумба', hide: false, sprite: 'тумба', sw: 120, sh: 87 });
+            obstacles.push({ x: 4570, y: FY - 166, w: 70, h: 166, label: 'Книжный шкаф', hide: false, sprite: 'bookcase', sw: 100, sh: 166 });
+            obstacles.push({ x: 4770, y: FY - 178, w: 70, h: 178, label: 'Шкаф', hide: true, sprite: 'шкаф', sw: 90, sh: 178 });
+
+            // --- Прихожая (комната 5: x 5120-6400) ---
+            obstacles.push({ x: 5210, y: FY - 115, w: 100, h: 115, label: 'Комод', hide: false, sprite: 'комод', sw: 140, sh: 115 });
+            obstacles.push({ x: 5430, y: FY - 85, w: 100, h: 85, label: 'Обувница', hide: false, sprite: 'obuvnica', sw: 130, sh: 85 });
+            obstacles.push({ x: 5670, y: FY - 157, w: 40, h: 157, label: 'Зеркало', hide: false, sprite: 'mirror', sw: 60, sh: 157 });
+            obstacles.push({ x: 5810, y: FY - 61, w: 50, h: 61, label: 'Табуретка', hide: false, sprite: 'taburet', sw: 70, sh: 61 });
+
+            hidingSpots = obstacles.filter(o => o.hide);
+
+            // Поисковые зоны — центрированы по хитбоксу (как спрайт)
+            searchables = [
+                { x: 405, y: FY - 87, w: 120, h: 87, label: 'Тумбочка', room: 'Спальня' },
+                { x: 600, y: FY - 115, w: 140, h: 115, label: 'Комод', room: 'Спальня' },
+                { x: 1855, y: FY - 52, w: 200, h: 52, label: 'Журн. стол', room: 'Гостиная' },
+                { x: 2365, y: FY - 166, w: 100, h: 166, label: 'Книжный шкаф', room: 'Гостиная' },
+                { x: 2925, y: FY - 96, w: 200, h: 96, label: 'Столешница', room: 'Кухня' },
+                { x: 3905, y: FY - 87, w: 120, h: 87, label: 'Тумба', room: 'Коридор' },
+                { x: 4110, y: FY - 115, w: 140, h: 115, label: 'Комод', room: 'Коридор' },
+                { x: 4345, y: FY - 87, w: 120, h: 87, label: 'Тумба', room: 'Коридор' },
+                { x: 4555, y: FY - 166, w: 100, h: 166, label: 'Книжный шкаф', room: 'Коридор' },
+                { x: 5190, y: FY - 115, w: 140, h: 115, label: 'Комод', room: 'Прихожая' },
+                { x: 5415, y: FY - 85, w: 130, h: 85, label: 'Обувница', room: 'Прихожая' },
+                { x: 5660, y: FY - 157, w: 60, h: 157, label: 'Зеркало', room: 'Прихожая' },
+            ];
+            const firstRoomItems = searchables.filter(s => s.room === 'Спальня' || s.room === 'Гостиная');
+            const keyIndex = Math.floor(Math.random() * firstRoomItems.length);
+            firstRoomItems[keyIndex].hasKey = true;
+
+            exit = { x: MAP_W - WALL - 80, y: FLOOR_Y - 160, w: 80, h: 160 };
+            solids.push({ x: exit.x, y: exit.y, w: exit.w, h: exit.h, isDoor: true });
+        }
+
+        // =============================================
+        // === УРОВЕНЬ 2: ПАРК ===
+        // =============================================
+        function initLevel2() {
+            ROOM_W = 1280;
+            MAP_W = 6 * ROOM_W;
+            maniacDelay = 120;
+            maniacSpeedWander = 0;
+            maniacSpeedChase = 2.8;
+            maniacVision = 99999;
+            roomNames = [];
+            player.x = 60; player.y = FLOOR_Y - 110;
+            maniac.x = -100; maniac.y = FLOOR_Y - 120;
+
+            const FY = FLOOR_Y;
+            solids.push({ x: 0, y: FY, w: MAP_W, h: WALL });
+            solids.push({ x: 0, y: 0, w: MAP_W, h: WALL });
+            solids.push({ x: 0, y: 0, w: WALL, h: H });
+            solids.push({ x: MAP_W - WALL, y: 0, w: WALL, h: H });
+
+            const benchPositions = [500, 1300, 2100, 2900, 3700, 4500, 5300, 6100, 6900];
+            for (const bx of benchPositions) {
+                solids.push({ x: bx, y: FY - 65, w: 170, h: 65, label: 'Лавочка', isBench: true });
+            }
+
+            // 3 поливалки — зона замедления = ширина дуг
+            const spr1x = 950, spr2x = 3500, spr3x = 5900;
+            slowZones.push({ x: spr1x - 140, y: FY - 6, w: 280, h: 8, sprinklerX: spr1x });
+            slowZones.push({ x: spr2x - 140, y: FY - 6, w: 280, h: 8, sprinklerX: spr2x });
+            slowZones.push({ x: spr3x - 140, y: FY - 6, w: 280, h: 8, sprinklerX: spr3x });
+
+            hidingSpots = [];
+            searchables = [];
+            exit = { x: MAP_W - WALL - 100, y: FLOOR_Y - 180, w: 100, h: 180 };
+        }
+
+        // =============================================
+        // === УРОВЕНЬ 3: ГОРОД ===
+        // =============================================
+        function initLevel3() {
+            ROOM_W = 1280;
+            MAP_W = 7 * ROOM_W;
+            maniacDelay = 180;
+            maniacSpeedWander = 1.0;
+            maniacSpeedChase = 2.6;
+            maniacVision = 1280;
+            roomNames = [];
+            player.x = 60; player.y = FLOOR_Y - 110;
+            maniac.x = -100; maniac.y = FLOOR_Y - 120;
+
+            const FY = FLOOR_Y;
+            solids.push({ x: 0, y: FY, w: MAP_W, h: WALL });
+            solids.push({ x: 0, y: 0, w: MAP_W, h: WALL });
+            solids.push({ x: 0, y: 0, w: WALL, h: H });
+            solids.push({ x: MAP_W - WALL, y: 0, w: WALL, h: H });
+
+            // Маленькие мусорные баки (твёрдые, перепрыгивать)
+            const smallBins = [400, 900, 1600, 2400, 3200, 4000, 4800, 5600];
+            for (const bx of smallBins) {
+                solids.push({ x: bx, y: FY - 70, w: 40, h: 70, label: 'Бак', isBin: true });
+            }
+
+            // Большие мусорные контейнеры (твёрдые, прятаться)
+            const bigBins = [1200, 1500, 3600, 3900, 6200, 6600, 7200, 7600, 8100, 8400];
+            for (const bx of bigBins) {
+                solids.push({ x: bx, y: FY - 100, w: 115, h: 100, label: 'Контейнер', isBigBin: true, hide: true });
+            }
+
+            // Лавочки (твёрдые, перепрыгивать)
+            const benchPos = [700, 2800, 5200, 6800];
+            for (const bx of benchPos) {
+                solids.push({ x: bx, y: FY - 65, w: 170, h: 65, label: 'Лавочка', isBench: true });
+            }
+
+            hidingSpots = solids.filter(s => s.isBigBin);
+
+            // Электрощиток — на земле
+            electricPanel = { x: 5000, y: FY - 128, w: 45, h: 128 };
+
+            // Телефон-автомат — в конце уровня, на земле
+            policeStation = { x: MAP_W - WALL - 50, y: FY - 120, w: 50, h: 120 };
+
+            // Свет вырубится через 20-30 секунд
+            lightOn = true;
+            lightOffAt = 1200 + Math.floor(Math.random() * 600);
+            stationTimerActive = false;
+            stationTimer = 7200; // 2 минуты после звонка
+            stationOpen = false;
+
+            searchables = [];
+            slowZones = [];
+        }
+
+        // =============================================
+        // === ОБНОВЛЕНИЕ ===
+        // =============================================
+        function update() {
+            if (paused) { justPressed['KeyE'] = false; return; }
+            // Смерть — обрабатываем первой, полностью блокируем управление
+            if (dying) {
+                // Если убит в воздухе — падает вниз
+                if (player.y + player.h < FLOOR_Y) {
+                    player.vy += GRAVITY;
+                    player.y += player.vy;
+                    if (player.y + player.h >= FLOOR_Y) {
+                        player.y = FLOOR_Y - player.h;
+                        player.vy = 0;
+                    }
+                }
+                deathTimer++;
+                if (deathFrame < 2) {
+                    // Анимация die1 → die2 → die3
+                    if (deathTimer >= DEATH_FRAME_DURATION) {
+                        deathTimer = 0;
+                        deathFrame++;
+                    }
+                } else {
+                    // Замираем на die3 (лежит навсегда), через 2 сек — game over
+                    if (deathTimer >= 120) {
+                        dying = false;
+                        gameOver = true;
+                    }
+                }
+                justPressed['KeyE'] = false;
+                return;
+            }
+            if (won || gameOver) {
+                if (won && level === 3 && !wonTime) {
+                    wonTime = performance.now() - gameStartTime;
+                    bgMusic.pause();
+                }
+                justPressed['KeyE'] = false; return;
+            }
+            if (searchMsgTimer > 0) searchMsgTimer--;
+            if (doorNoKeyMsg > 0) doorNoKeyMsg--;
+            sprinklerTimer++;
+
+            // === Уровень 1: телефон, звонок, диалог ===
+            if (level === 1 && !dialogueDone) {
+                // Звонок начинается через 3 секунды (180 кадров)
+                if (!phoneRingStarted && maniac.timer >= 180 && !phonePickedUp) {
+                    phoneRingStarted = true;
+                    phoneRinging = true;
+                    phoneRingSound.play().catch(() => {});
+                }
+                // Блокируем движение во время диалога
+                if (dialogueActive) {
+                    player.vx = 0;
+                    player.vy = 0;
+                    // Пауза между фразами
+                    if (dialoguePause) {
+                        dialoguePauseTimer++;
+                        if (dialoguePauseTimer >= DIALOGUE_PAUSE_DUR) {
+                            dialoguePause = false;
+                            dialoguePauseTimer = 0;
+                            dialogueTimer = 0;
+                            // Останавливаем предыдущую фразу
+                            if (dialogueIndex > 0 && dialogueIndex - 1 < dialogVoices.length) {
+                                dialogVoices[dialogueIndex - 1].pause();
+                                dialogVoices[dialogueIndex - 1].currentTime = 0;
+                            }
+                            // Воспроизводим голос следующей фразы
+                            if (dialogueIndex < dialogVoices.length) {
+                                dialogVoices[dialogueIndex].currentTime = 0;
+                                dialogVoices[dialogueIndex].play().catch(() => {});
+                            }
+                        }
+                    } else {
+                        dialogueTimer++;
+                        if (dialogueTimer >= DIALOGUE_LINE_DUR) {
+                            dialogueTimer = 0;
+                            dialogueIndex++;
+                            if (dialogueIndex >= dialogueLines.length) {
+                                dialogueActive = false;
+                                dialogueDone = true;
+                                maniacDelay = 0;
+                                maniac.active = true;
+                                bgMusic.play().catch(() => {});
+                            } else {
+                                // Начинаем паузу перед следующей фразой
+                                dialoguePause = true;
+                                dialoguePauseTimer = 0;
+                            }
+                        }
+                    }
+                    justPressed['KeyE'] = false;
+                    return;
+                }
+                // Проверяем нажатие E рядом с телефоном
+                if (bedroomPhone && !phonePickedUp) {
+                    const px = player.x + player.w / 2, py = player.y + player.h / 2;
+                    const phx = bedroomPhone.x + bedroomPhone.w / 2, phy = bedroomPhone.y + bedroomPhone.h / 2;
+                    nearBedroomPhone = Math.abs(px - phx) < 80 && Math.abs(py - phy) < 100;
+                    if (nearBedroomPhone && justPressed['KeyE']) {
+                        phonePickedUp = true;
+                        phoneRinging = false;
+                        phoneRingSound.pause();
+                        phoneRingSound.currentTime = 0;
+                        // Запускаем диалог
+                        dialogueActive = true;
+                        dialogueIndex = 0;
+                        dialogueTimer = 0;
+                        dialogueLines = [
+                            { who: 'player', text: 'Алло? Кто это?' },
+                            { who: 'maniac', text: 'Привет... Я вижу тебя...' },
+                            { who: 'player', text: 'Что?! Кто говорит?!' },
+                            { who: 'maniac', text: 'Поиграем? БЕГИ!' }
+                        ];
+                        // Воспроизводим первую голосовую линию (подрезано 0.15с тишины)
+                        dialogVoices[0].currentTime = 0.15;
+                        dialogVoices[0].play().catch(() => {});
+                    }
+                }
+            }
+
+            maniac.timer++;
+            if (maniac.timer >= maniacDelay) maniac.active = true;
+
+            // Уровень 3: вырубание света с постепенным мерцанием
+            if (level === 3 && lightOn) {
+                const left = lightOffAt - maniac.timer;
+                if (left <= 0) {
+                    // Свет погас
+                    lightOn = false;
+                    flickerShowDark = false;
+                } else if (left <= 600) {
+                    // Постепенное мерцание: чем ближе к вырубанию — тем чаще
+                    const progress = 1 - (left / 600); // 0 → 1
+                    const darkChance = 0.06 + progress * progress * 0.6;
+                    flickerShowDark = Math.random() < darkChance;
+                } else {
+                    flickerShowDark = false;
+                }
+            }
+
+            // Искры из электрощита когда свет выключен
+            if (level === 3 && !lightOn && electricPanel) {
+                // Генерируем по 1-2 искры каждые несколько кадров
+                if (maniac.timer % 4 === 0) {
+                    const count = 1 + Math.floor(Math.random() * 2);
+                    for (let i = 0; i < count; i++) {
+                        sparks.push({
+                            x: electricPanel.x + Math.random() * electricPanel.w,
+                            y: electricPanel.y + Math.random() * electricPanel.h * 0.5,
+                            vx: (Math.random() - 0.5) * 4,
+                            vy: -Math.random() * 3 - 1,
+                            life: 20 + Math.floor(Math.random() * 20),
+                            maxLife: 0,
+                            color: Math.random() < 0.5 ? '#ffcc00' : '#ff8800'
+                        });
+                        sparks[sparks.length - 1].maxLife = sparks[sparks.length - 1].life;
+                    }
+                }
+                // Обновляем искры
+                for (let i = sparks.length - 1; i >= 0; i--) {
+                    sparks[i].x += sparks[i].vx;
+                    sparks[i].y += sparks[i].vy;
+                    sparks[i].vy += 0.15; // гравитация
+                    sparks[i].life--;
+                    if (sparks[i].life <= 0) sparks.splice(i, 1);
+                }
+            }
+
+            // Обновляем частицы крови
+            for (let i = bloodParticles.length - 1; i >= 0; i--) {
+                bloodParticles[i].x += bloodParticles[i].vx;
+                bloodParticles[i].y += bloodParticles[i].vy;
+                bloodParticles[i].vy += 0.2;
+                bloodParticles[i].vx *= 0.98;
+                bloodParticles[i].life--;
+                if (bloodParticles[i].life <= 0) bloodParticles.splice(i, 1);
+            }
+            // Таймер полиции тикает и при укрытии
+            if (level === 3 && stationTimerActive && !stationOpen) {
+                stationTimer--;
+                if (stationTimer <= 0) stationOpen = true;
+            }
+
+            if (player.hiding) {
+                player.vx = 0;
+                player.vy = 0;
+                hideTimer++;
+
+                // Задыхание после 10 секунд в контейнере (уровень 3)
+                if (level === 3 && hideTimer >= HIDE_MAX) {
+                    player.hiding = false;
+                    player.hideRef = null;
+                    player.lives--;
+                    player.invTimer = INV_TIME;
+                    player.vy = -8;
+                    searchMsg = 'ЗАДЫХАЕШЬСЯ!';
+                    searchMsgTimer = 90;
+                    if (player.lives <= 0) {
+                        dying = true;
+                        deathFrame = 0;
+                        deathTimer = 0;
+                        player.vx = 0;
+                        // vy НЕ сбрасываем — если в воздухе, упадёт
+                    }
+                } else if (justPressed['KeyE']) {
+                    player.hiding = false;
+                    player.hideRef = null;
+                }
+                updateManiac();
+                updateCamera();
+                justPressed['KeyE'] = false;
+                return;
+            }
+
+            if (player.invTimer > 0) player.invTimer--;
+
+            // --- Замедление (уровень 2) ---
+            player.speedMod = 1;
+            if (level === 2) {
+                for (const sz of slowZones) {
+                    if (aabb(player, sz)) { player.speedMod = 0.25; break; }
+                }
+            }
+
+            // --- Движение ---
+            player.vx = 0;
+            const spd = SPEED * player.speedMod;
+            if (keys['ArrowLeft'] || keys['KeyA']) player.vx = -spd;
+            if (keys['ArrowRight'] || keys['KeyD']) player.vx = spd;
+            if ((keys['Space'] || keys['ArrowUp'] || keys['KeyW']) && player.grounded) {
+                player.vy = JUMP; player.grounded = false;
+                playJumpSound();
+            }
+            player.vy += GRAVITY;
+            if (player.vy > 16) player.vy = 16;
+
+            // Анимация ходьбы игрока (в update, не в draw — фикс скорости на батарее)
+            if (player.grounded && Math.abs(player.vx) > 0.5) {
+                walkTimer++;
+                if (walkTimer >= 5) { walkTimer = 0; walkFrame = (walkFrame + 1) % 4; }
+            } else if (player.grounded) {
+                walkFrame = 0;
+                walkTimer = 0;
+            }
+
+            // X коллизия
+            player.x += player.vx;
+            for (const s of solids) {
+                if (aabb(player, s)) {
+                    if (player.vx > 0) player.x = s.x - player.w;
+                    else if (player.vx < 0) player.x = s.x + s.w;
+                    player.vx = 0;
+                }
+            }
+
+            // Y коллизия
+            const prevBottom = player.y + player.h;
+            player.y += player.vy;
+            player.grounded = false;
+            for (const s of solids) {
+                if (aabb(player, s)) {
+                    if (player.vy > 0) {
+                        player.y = s.y - player.h;
+                        player.vy = 0;
+                        player.grounded = true;
+                    } else if (player.vy < 0) {
+                        player.y = s.y + s.h;
+                        player.vy = 0;
+                    }
+                }
+            }
+
+            // Односторонние платформы (уровень 1)
+            if (player.vy >= 0) {
+                for (const o of obstacles) {
+                    if (prevBottom <= o.y && player.y + player.h > o.y &&
+                        player.x + player.w > o.x && player.x < o.x + o.w) {
+                        player.y = o.y - player.h;
+                        player.vy = 0;
+                        player.grounded = true;
+                    }
+                }
+            }
+
+            updateManiac();
+
+            // Столкновение с маньяком
+            if (maniac.active && player.invTimer <= 0 && !dying && aabb(player, maniac)) {
+                player.lives--;
+                player.invTimer = INV_TIME;
+                player.vy = -8;
+                player.vx = (maniac.x < player.x) ? 6 : -6;
+                // Звук попадания ножом + крик жертвы
+                hitSound.currentTime = 0;
+                hitSound.play().catch(() => {});
+                screamSound.currentTime = 0;
+                screamSound.play().catch(() => {});
+                // Брызги крови — за спиной персонажа
+                const bx = player.x + player.w / 2;
+                const by = player.y + player.h * 0.4;
+                const pushDir = (maniac.x < player.x) ? -1 : 1;
+                for (let i = 0; i < 12; i++) {
+                    bloodParticles.push({
+                        x: bx - pushDir * 10 + (Math.random() - 0.5) * 10,
+                        y: by + (Math.random() - 0.5) * 20,
+                        vx: -pushDir * (1 + Math.random() * 2),
+                        vy: -Math.random() * 2,
+                        life: 30 + Math.floor(Math.random() * 30),
+                        maxLife: 0,
+                        size: 2 + Math.random() * 3,
+                        color: Math.random() < 0.3 ? '#cc0000' : '#ff2222'
+                    });
+                    bloodParticles[bloodParticles.length - 1].maxLife = bloodParticles[bloodParticles.length - 1].life;
+                }
+                if (player.lives <= 0) {
+                    dying = true;
+                    deathFrame = 0;
+                    deathTimer = 0;
+                    player.vx = 0;
+                    // vy НЕ сбрасываем — если в воздухе, упадёт
+                }
+            }
+
+            updateCamera();
+
+            if (level === 1) updateLevel1();
+            else if (level === 2) updateLevel2();
+            else if (level === 3) updateLevel3();
+
+            justPressed['KeyE'] = false;
+        }
+
+        function updateLevel1() {
+            // Проверяем расстояние до двери (дверь — solid, поэтому AABB не сработает)
+            nearExit = Math.abs((player.x + player.w) - exit.x) < 50;
+            nearDoor = nearExit;
+
+            if (nearDoor && !hasKey && !canSearch) canSearch = true;
+
+            nearSearchable = null;
+            if (canSearch && !hasKey) {
+                for (const s of searchables) {
+                    if (distTo(s) < 120) { nearSearchable = s; break; }
+                }
+            }
+
+            nearHidingSpot = null;
+            for (const spot of hidingSpots) {
+                if (distTo(spot) < 120) { nearHidingSpot = spot; break; }
+            }
+
+            // Обыск: удерживать E 2 секунды
+            if (keys['KeyE'] && nearSearchable && !hasKey && !player.hiding) {
+                searchHoldTimer++;
+                if (searchHoldTimer === 1) {
+                    searchSound.currentTime = 0;
+                    searchSound.play().catch(() => {});
+                }
+            } else {
+                searchHoldTimer = 0;
+                searchSound.pause();
+            }
+            if (searchHoldTimer >= SEARCH_HOLD_TIME) {
+                searchSound.pause();
+                searchSound.currentTime = 0;
+                if (nearSearchable.hasKey) {
+                    hasKey = true;
+                    searchMsg = 'КЛЮЧ НАЙДЕН!';
+                    searchMsgTimer = 120;
+                } else {
+                    searchMsg = 'Ничего нет...';
+                    searchMsgTimer = 60;
+                }
+                searchHoldTimer = 0;
+            } else if (justPressed['KeyE'] && nearHidingSpot && !nearDoor) {
+                player.hiding = true;
+                player.hideRef = nearHidingSpot;
+            }
+
+            // Открыть дверь клавишей E
+            if (nearDoor && !doorOpen && justPressed['KeyE']) {
+                if (!hasKey) {
+                    doorNoKeyMsg = 90;
+                    doorLockedSound.currentTime = 0;
+                    doorLockedSound.play().catch(() => {});
+                } else {
+                    doorOpen = true;
+                    for (let i = solids.length - 1; i >= 0; i--) {
+                        if (solids[i].isDoor) { solids.splice(i, 1); break; }
+                    }
+                    won = true;
+                }
+            }
+        }
+
+        function updateLevel2() {
+            nearExit = aabb(player, exit);
+            if (nearExit) won = true;
+        }
+
+        function updateLevel3() {
+            nearPanel = aabb(player, electricPanel);
+
+            if (justPressed['KeyE'] && nearPanel && !lightOn) {
+                lightOn = true;
+                searchMsg = 'СВЕТ ВКЛЮЧЁН!';
+                searchMsgTimer = 90;
+                lightOffAt = maniac.timer + 1200 + Math.floor(Math.random() * 600);
+            }
+
+            nearStation = aabb(player, policeStation);
+
+            // Телефон: зажать E 3 секунды чтобы позвонить
+            if (!phoneCalled && !stationTimerActive && !stationOpen) {
+                if (keys['KeyE'] && nearStation) {
+                    phoneHoldTimer++;
+                    if (phoneHoldTimer === 1) {
+                        phoneDialSound.currentTime = 0;
+                        phoneDialSound.play().catch(() => {});
+                    }
+                } else {
+                    phoneHoldTimer = 0;
+                    phoneDialSound.pause();
+                }
+                if (phoneHoldTimer >= PHONE_HOLD_TIME) {
+                    phoneCalled = true;
+                    stationTimerActive = true;
+                    phoneHoldTimer = 0;
+                    phoneDialSound.pause();
+                    phoneDialSound.currentTime = 0;
+                }
+            }
+
+            if (nearStation && stationOpen) {
+                won = true;
+            }
+
+            // Баки для прятания (запрыгнуть сверху + E)
+            nearBin = null;
+            for (const bin of hidingSpots) {
+                if (Math.abs((player.y + player.h) - bin.y) < 5 &&
+                    player.x + player.w > bin.x && player.x < bin.x + bin.w) {
+                    nearBin = bin;
+                    break;
+                }
+            }
+
+            if (justPressed['KeyE'] && nearBin && !player.hiding) {
+                player.hiding = true;
+                player.hideRef = nearBin;
+                hideTimer = 0;
+            }
+
+            exit = policeStation;
+        }
+
+        function updateManiac() {
+            if (!maniac.active) return;
+            const mcx = maniac.x + maniac.w / 2;
+            const pcx = player.x + player.w / 2;
+            const dx = Math.abs(mcx - pcx);
+
+            // Направление взгляда определяется ПОСЛЕ движения (ниже)
+
+            // Определяем — маньяк атакует (очень близко к игроку)
+            const isNearPlayer = dx < M_ATTACK_RANGE;
+            const wasAttacking = maniac.attacking;
+            maniac.attacking = maniac.chasing && isNearPlayer && !player.hiding;
+
+            // Анимация атаки
+            if (maniac.attacking) {
+                mAttackTimer++;
+                if (mAttackTimer >= M_ATTACK_FRAME_DUR) {
+                    mAttackTimer = 0;
+                    mAttackFrame = (mAttackFrame + 1) % 2;
+                }
+            } else {
+                mAttackFrame = 0;
+                mAttackTimer = 0;
+            }
+
+            // Анимация ходьбы: go1 → go3 → go2 → go3 (4 кадра)
+            const moved = Math.abs(maniac.x - maniac.prevX) > 0.3;
+            if (moved && !maniac.attacking) {
+                mWalkTimer++;
+                if (mWalkTimer >= M_WALK_FRAME_DUR) {
+                    mWalkTimer = 0;
+                    mWalkFrame = (mWalkFrame + 1) % 4;
+                }
+            } else if (!maniac.attacking) {
+                mWalkFrame = 0;
+                mWalkTimer = 0;
+            }
+
+            maniac.prevX = maniac.x;
+
+            if (level === 1) {
+                if (!player.hiding && dx < maniacVision) maniac.chasing = true;
+                else maniac.chasing = false;
+
+                if (maniac.chasing) {
+                    if (pcx > mcx + 5) maniac.x += maniacSpeedChase;
+                    else if (pcx < mcx - 5) maniac.x -= maniacSpeedChase;
+                } else {
+                    maniac.wanderTimer--;
+                    if (maniac.wanderTimer <= 0) {
+                        maniac.wanderDir = Math.random() < 0.5 ? -1 : 1;
+                        maniac.wanderTimer = 240 + Math.floor(Math.random() * 360);
+                    }
+                    maniac.x += maniacSpeedWander * maniac.wanderDir;
+                    if (maniac.x < WALL) { maniac.x = WALL; maniac.wanderDir = 1; }
+                    if (maniac.x + maniac.w > MAP_W - WALL) { maniac.x = MAP_W - WALL - maniac.w; maniac.wanderDir = -1; }
+                }
+            } else if (level === 2) {
+                maniac.chasing = true;
+                if (pcx > mcx + 5) maniac.x += maniacSpeedChase;
+                else if (pcx < mcx - 5) maniac.x -= maniacSpeedChase;
+            } else if (level === 3) {
+                // Когда темно — маньяк ВСЕГДА гонится, быстрее
+                if (!lightOn) {
+                    if (!player.hiding) maniac.chasing = true;
+                    else maniac.chasing = false;
+                } else {
+                    if (!player.hiding && dx < maniacVision) maniac.chasing = true;
+                    else maniac.chasing = false;
+                }
+
+                if (maniac.chasing) {
+                    const chaseSpeed = !lightOn ? maniacSpeedChase * 1.4 : maniacSpeedChase;
+                    if (pcx > mcx + 5) maniac.x += chaseSpeed;
+                    else if (pcx < mcx - 5) maniac.x -= chaseSpeed;
+                } else {
+                    maniac.wanderTimer--;
+                    if (maniac.wanderTimer <= 0) {
+                        maniac.wanderDir = Math.random() < 0.5 ? -1 : 1;
+                        maniac.wanderTimer = 240 + Math.floor(Math.random() * 360);
+                    }
+                    maniac.x += maniacSpeedWander * maniac.wanderDir;
+                    if (maniac.x < WALL) { maniac.x = WALL; maniac.wanderDir = 1; }
+                    if (maniac.x + maniac.w > MAP_W - WALL) { maniac.x = MAP_W - WALL - maniac.w; maniac.wanderDir = -1; }
+                }
+            }
+
+            if (maniac.x < WALL) maniac.x = WALL;
+            if (maniac.x + maniac.w > MAP_W - WALL) maniac.x = MAP_W - WALL - maniac.w;
+
+            // Направление взгляда маньяка — после движения
+            if (maniac.chasing) {
+                // При преследовании — смотреть на игрока
+                if (pcx > maniac.x + maniac.w / 2 + 5) mFacingRight = true;
+                else if (pcx < maniac.x + maniac.w / 2 - 5) mFacingRight = false;
+            } else {
+                // При бродяжничестве — смотреть в сторону движения
+                if (maniac.x > maniac.prevX + 0.3) mFacingRight = true;
+                else if (maniac.x < maniac.prevX - 0.3) mFacingRight = false;
+            }
+        }
+
+        function updateCamera() {
+            if (player.hiding) return;
+            const tx = player.x - W * 0.35;
+            cam.x += (tx - cam.x) * 0.08;
+            if (cam.x < 0) cam.x = 0;
+            if (cam.x > MAP_W - W) cam.x = MAP_W - W;
+        }
+
+        // =============================================
+        // === РИСОВАНИЕ ===
+        // =============================================
+        function draw() {
+            if (level === 1) ctx.fillStyle = '#1a1a2e';
+            else if (level === 2) ctx.fillStyle = '#0d1a0d';
+            else ctx.fillStyle = (lightOn && !flickerShowDark) ? '#1a1a2e' : '#050508';
+            ctx.fillRect(0, 0, W, H);
+
+            ctx.save();
+            ctx.translate(-cam.x, 0);
+
+            if (level === 1) drawLevel1();
+            else if (level === 2) drawLevel2();
+            else if (level === 3) drawLevel3();
+
+            drawManiac();
+
+            // Игрок — спрайт
+            if (dying) {
+                const deathSprites = [spriteDie1, spriteDie2, spriteDie3];
+                const ds = deathSprites[Math.min(deathFrame, 2)];
+                if (spritesLoaded && ds && ds.complete) {
+                    const drawX = player.x + (player.w - DRAW_W) / 2;
+                    const drawY = player.y + player.h - DRAW_H + FOOT_OFFSET;
+                    const flashA = 0.45 + Math.sin(Date.now() * 0.015) * 0.15;
+                    ctx.save();
+                    if (!facingRight) {
+                        ctx.translate(drawX + DRAW_W, 0);
+                        ctx.scale(-1, 1);
+                        drawSpriteTinted(ds, 0, drawY, DRAW_W, DRAW_H, flashA);
+                    } else {
+                        drawSpriteTinted(ds, drawX, drawY, DRAW_W, DRAW_H, flashA);
+                    }
+                    ctx.restore();
+                }
+            } else if (!player.hiding && (player.invTimer <= 0 || Math.floor(player.invTimer / 5) % 2 === 0)) {
+                if (player.vx > 0.5) facingRight = true;
+                else if (player.vx < -0.5) facingRight = false;
+
+                let currentSprite;
+                if (!player.grounded) {
+                    currentSprite = spriteJump;
+                } else if (Math.abs(player.vx) > 0.5) {
+                    const walkCycle = [spriteGo1, spriteStay, spriteGo2, spriteStay];
+                    currentSprite = walkCycle[walkFrame];
+                } else {
+                    currentSprite = spriteStay;
+                }
+
+                if (spritesLoaded && currentSprite && currentSprite.complete) {
+                    const drawX = player.x + (player.w - DRAW_W) / 2;
+                    const drawY = player.y + player.h - DRAW_H + FOOT_OFFSET;
+                    ctx.save();
+                    if (!facingRight) {
+                        ctx.translate(drawX + DRAW_W, 0);
+                        ctx.scale(-1, 1);
+                        ctx.drawImage(currentSprite, 0, drawY, DRAW_W, DRAW_H);
+                    } else {
+                        ctx.drawImage(currentSprite, drawX, drawY, DRAW_W, DRAW_H);
+                    }
+                    ctx.restore();
+                } else {
+                    ctx.fillStyle = '#4488ff';
+                    ctx.fillRect(player.x, player.y, player.w, player.h);
+                    ctx.strokeStyle = '#6699ff';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(player.x, player.y, player.w, player.h);
+                }
+
+                // Обводка при замедлении — убрана
+            }
+
+            // Кровь при ударах (внутри камеры)
+            for (const bp of bloodParticles) {
+                const alpha = bp.life / bp.maxLife;
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = bp.color;
+                ctx.beginPath();
+                ctx.arc(bp.x, bp.y, bp.size * alpha, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            ctx.restore();
+
+            // Сообщение «Нужен ключ» — вверху экрана
+            if (doorNoKeyMsg > 0) {
+                const alpha = Math.min(1, doorNoKeyMsg / 20);
+                ctx.fillStyle = 'rgba(0,0,0,' + (0.6 * alpha) + ')';
+                ctx.fillRect(W / 2 - 160, 50, 320, 40);
+                ctx.fillStyle = 'rgba(255,100,50,' + alpha + ')';
+                ctx.font = 'bold 18px monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('Дверь закрыта! Найдите ключ!', W / 2, 70);
+            }
+
+            // Тёмнота на уровне 3 или при укрытии (на всех уровнях)
+            if (player.hiding) {
+                drawDarkness(150); // маленький радиус — как изнутри шкафа/контейнера
+            } else if (level === 3 && (!lightOn || flickerShowDark)) {
+                drawDarkness(300);
+            }
+
+            // Диалог (уровень 1 — после снятия трубки)
+            if (dialogueActive && dialogueLines.length > 0) {
+                const line = dialogueLines[dialogueIndex];
+                if (line) {
+                    const boxW = 500;
+                    const boxH = 60;
+                    const boxX = (W - boxW) / 2;
+                    const boxY = H - 120;
+                    // Фон плашки
+                    ctx.fillStyle = 'rgba(0,0,0,0.85)';
+                    ctx.fillRect(boxX, boxY, boxW, boxH);
+                    ctx.strokeStyle = line.who === 'maniac' ? '#cc1111' : '#4488ff';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(boxX, boxY, boxW, boxH);
+                    // Имя говорящего
+                    ctx.font = 'bold 14px monospace';
+                    ctx.textAlign = 'left';
+                    ctx.textBaseline = 'top';
+                    ctx.fillStyle = line.who === 'maniac' ? '#ff4444' : '#66aaff';
+                    const whoText = line.who === 'maniac' ? '???': 'Ты';
+                    ctx.fillText(whoText, boxX + 15, boxY + 10);
+                    // Текст фразы
+                    ctx.font = '16px monospace';
+                    ctx.fillStyle = '#ddd';
+                    ctx.fillText(line.text, boxX + 15, boxY + 32);
+                }
+            }
+
+            drawHUD();
+
+            // Экран укрытия
+            if (player.hiding) {
+                ctx.fillStyle = 'rgba(0,0,0,0.5)';
+                ctx.fillRect(0, 0, W, H);
+                ctx.fillStyle = '#55aa55';
+                ctx.font = 'bold 28px monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('ТЫ ПРЯЧЕШЬСЯ', W / 2, H / 2 - 25);
+                ctx.fillStyle = '#88cc88';
+                ctx.font = '16px monospace';
+                ctx.fillText('Нажми E — выйти', W / 2, H / 2 + 10);
+
+                // Индикатор воздуха (уровень 3 — контейнеры)
+                if (level === 3 && player.hideRef && player.hideRef.isBigBin) {
+                    const remaining = Math.max(0, HIDE_MAX - hideTimer);
+                    const sec = (remaining / 60).toFixed(1);
+                    const pct = remaining / HIDE_MAX;
+
+                    const barW = 200, barH = 16;
+                    const barX = W / 2 - barW / 2;
+                    const barY = H / 2 + 40;
+
+                    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+                    ctx.fillRect(barX - 2, barY - 2, barW + 4, barH + 4);
+
+                    let barColor;
+                    if (pct > 0.5) barColor = '#44cc66';
+                    else if (pct > 0.25) barColor = '#ccaa22';
+                    else barColor = '#cc3333';
+
+                    ctx.fillStyle = '#222';
+                    ctx.fillRect(barX, barY, barW, barH);
+                    ctx.fillStyle = barColor;
+                    ctx.fillRect(barX, barY, barW * pct, barH);
+                    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(barX, barY, barW, barH);
+
+                    ctx.fillStyle = pct <= 0.25 ? '#ff4444' : '#aaddaa';
+                    ctx.font = '12px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'top';
+                    ctx.fillText('ВОЗДУХ: ' + sec + 'с', W / 2, barY + barH + 4);
+
+                    // Мигание при малом остатке
+                    if (pct <= 0.2) {
+                        const flash = Math.sin(Date.now() * 0.015) > 0;
+                        if (flash) {
+                            ctx.fillStyle = 'rgba(255,0,0,0.15)';
+                            ctx.fillRect(0, 0, W, H);
+                        }
+                    }
+                }
+            }
+
+            // Подсказки управления — убраны
+
+            // Предупреждение о маньяке — таймер только
+            if (!maniac.active && maniac.timer < maniacDelay) {
+                const sec = Math.ceil((maniacDelay - maniac.timer) / 60);
+                if (sec <= 5) {
+                    ctx.fillStyle = 'rgba(255,50,50,' + (0.3 + Math.sin(Date.now() * 0.005) * 0.15) + ')';
+                    ctx.font = 'bold 18px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'top';
+                    ctx.fillText(sec + '', W / 2, 50);
+                }
+            }
+
+            // Сообщение
+            if (searchMsgTimer > 0) {
+                const alpha = Math.min(1, searchMsgTimer / 20);
+                if (searchMsg === 'КЛЮЧ НАЙДЕН!' || searchMsg === 'СВЕТ ВКЛЮЧЁН!') {
+                    ctx.fillStyle = 'rgba(0,0,0,' + (0.6 * alpha) + ')';
+                    ctx.fillRect(0, H / 2 - 60, W, 50);
+                    ctx.fillStyle = 'rgba(255,220,50,' + alpha + ')';
+                    ctx.font = 'bold 32px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(searchMsg, W / 2, H / 2 - 35);
+                } else if (searchMsg === 'ЗАДЫХАЕШЬСЯ!') {
+                    ctx.fillStyle = 'rgba(0,0,0,' + (0.6 * alpha) + ')';
+                    ctx.fillRect(0, H / 2 - 60, W, 50);
+                    ctx.fillStyle = 'rgba(255,50,50,' + alpha + ')';
+                    ctx.font = 'bold 32px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(searchMsg, W / 2, H / 2 - 35);
+                } else {
+                    ctx.fillStyle = 'rgba(0,0,0,' + (0.5 * alpha) + ')';
+                    ctx.fillRect(W / 2 - 100, H / 2 - 60, 200, 40);
+                    ctx.fillStyle = 'rgba(200,200,200,' + alpha + ')';
+                    ctx.font = '20px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(searchMsg, W / 2, H / 2 - 40);
+                }
+            }
+
+            // Экран победы
+            if (won) {
+                ctx.fillStyle = 'rgba(0,0,0,0.7)';
+                ctx.fillRect(0, 0, W, H);
+                ctx.fillStyle = '#44ff66';
+                ctx.font = 'bold 60px monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('ПОБЕДА!', W / 2, H / 2 - 60);
+                ctx.fillStyle = '#aaa';
+                ctx.font = '20px monospace';
+                if (level === 1) {
+                    ctx.fillText('Ты выбрался из дома!', W / 2, H / 2 - 15);
+                    ctx.fillStyle = '#88aaff';
+                    ctx.font = '16px monospace';
+                    ctx.fillText('Нажми любую клавишу — Уровень 2: Парк', W / 2, H / 2 + 50);
+                } else if (level === 2) {
+                    ctx.fillText('Ты добежал через парк!', W / 2, H / 2 - 15);
+                    ctx.fillStyle = '#88aaff';
+                    ctx.font = '16px monospace';
+                    ctx.fillText('Нажми любую клавишу — Уровень 3: Город', W / 2, H / 2 + 50);
+                } else if (level === 3) {
+                    ctx.fillText('Полиция приехала!', W / 2, H / 2 - 10);
+                    // Финальное время (зафиксированное)
+                    if (wonTime > 0) {
+                        const totalSec = wonTime / 1000;
+                        const mins = Math.floor(totalSec / 60);
+                        const secs = Math.floor(totalSec % 60);
+                        const ms = Math.floor((totalSec % 1) * 10);
+
+                        // Сохраняем в таблицу рейтингов (один раз)
+                        if (!wonRatingSaved) {
+                            let rank;
+                            if (totalSec < 120) rank = 'S';
+                            else if (totalSec < 180) rank = 'A';
+                            else if (totalSec < 240) rank = 'B';
+                            else if (totalSec < 300) rank = 'C';
+                            else rank = 'D';
+                            saveRating(mins + ':' + String(secs).padStart(2, '0') + '.' + ms, rank);
+                            wonRatingSaved = true;
+                        }
+
+                        ctx.fillStyle = '#ffcc44';
+                        ctx.font = 'bold 22px monospace';
+                        ctx.fillText('Время: ' + mins + ':' + String(secs).padStart(2, '0') + '.' + ms, W / 2, H / 2 + 35);
+
+                        // Кнопки: Переиграть и Выход
+                        const replayBtn = { x: W / 2 - 210, y: H / 2 + 70, w: 190, h: 50 };
+                        const exitBtn = { x: W / 2 + 20, y: H / 2 + 70, w: 190, h: 50 };
+
+                        // Кнопка Переиграть
+                        const replayHover = (mouseX >= replayBtn.x && mouseX <= replayBtn.x + replayBtn.w &&
+                                            mouseY >= replayBtn.y && mouseY <= replayBtn.y + replayBtn.h);
+                        const replayGrad = ctx.createLinearGradient(replayBtn.x, replayBtn.y, replayBtn.x, replayBtn.y + replayBtn.h);
+                        if (replayHover) {
+                            replayGrad.addColorStop(0, '#228822'); replayGrad.addColorStop(1, '#115511');
+                        } else {
+                            replayGrad.addColorStop(0, '#186618'); replayGrad.addColorStop(1, '#0f4f0f');
+                        }
+                        ctx.fillStyle = 'rgba(0,0,0,0.4)';
+                        ctx.fillRect(replayBtn.x + 2, replayBtn.y + 2, replayBtn.w, replayBtn.h);
+                        ctx.fillStyle = replayGrad;
+                        ctx.fillRect(replayBtn.x, replayBtn.y, replayBtn.w, replayBtn.h);
+                        ctx.strokeStyle = replayHover ? '#44ff66' : '#228822';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(replayBtn.x, replayBtn.y, replayBtn.w, replayBtn.h);
+                        ctx.fillStyle = '#fff';
+                        ctx.font = 'bold 20px monospace';
+                        ctx.fillText('ПЕРЕИГРАТЬ', replayBtn.x + replayBtn.w / 2, replayBtn.y + replayBtn.h / 2);
+
+                        // Кнопка Выход
+                        const exitHover = (mouseX >= exitBtn.x && mouseX <= exitBtn.x + exitBtn.w &&
+                                          mouseY >= exitBtn.y && mouseY <= exitBtn.y + exitBtn.h);
+                        const exitGrad = ctx.createLinearGradient(exitBtn.x, exitBtn.y, exitBtn.x, exitBtn.y + exitBtn.h);
+                        if (exitHover) {
+                            exitGrad.addColorStop(0, '#882222'); exitGrad.addColorStop(1, '#551111');
+                        } else {
+                            exitGrad.addColorStop(0, '#681515'); exitGrad.addColorStop(1, '#451010');
+                        }
+                        ctx.fillStyle = 'rgba(0,0,0,0.4)';
+                        ctx.fillRect(exitBtn.x + 2, exitBtn.y + 2, exitBtn.w, exitBtn.h);
+                        ctx.fillStyle = exitGrad;
+                        ctx.fillRect(exitBtn.x, exitBtn.y, exitBtn.w, exitBtn.h);
+                        ctx.strokeStyle = exitHover ? '#ff4444' : '#882222';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(exitBtn.x, exitBtn.y, exitBtn.w, exitBtn.h);
+                        ctx.fillStyle = '#fff';
+                        ctx.font = 'bold 20px monospace';
+                        ctx.fillText('ВЫХОД', exitBtn.x + exitBtn.w / 2, exitBtn.y + exitBtn.h / 2);
+                    }
+                }
+            }
+
+            // Экран паузы
+            if (paused) {
+                ctx.fillStyle = 'rgba(0,0,0,0.6)';
+                ctx.fillRect(0, 0, W, H);
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 60px monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('ПАУЗА', W / 2, H / 2 - 20);
+                ctx.fillStyle = '#aaaaaa';
+                ctx.font = '18px monospace';
+                ctx.fillText('Escape — продолжить', W / 2, H / 2 + 25);
+            }
+
+            if (gameOver) {
+                ctx.fillStyle = 'rgba(0,0,0,0.8)';
+                ctx.fillRect(0, 0, W, H);
+                ctx.fillStyle = '#ff2222';
+                ctx.font = 'bold 60px monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('GAME OVER', W / 2, H / 2 - 30);
+                ctx.fillStyle = '#aaa';
+                ctx.font = '20px monospace';
+                ctx.fillText('Маньяк тебя поймал...', W / 2, H / 2 + 15);
+                ctx.fillStyle = '#888';
+                ctx.font = '16px monospace';
+                ctx.fillText('Нажми R — начать заново', W / 2, H / 2 + 50);
+            }
+        }
+
+        function drawDarkness(radius) {
+            const px = player.x - cam.x + player.w / 2;
+            const py = player.y + player.h / 2;
+            const r = radius || 300;
+
+            darkCtx.clearRect(0, 0, W, H);
+            darkCtx.fillStyle = 'rgba(0,0,0,0.95)';
+            darkCtx.fillRect(0, 0, W, H);
+
+            darkCtx.globalCompositeOperation = 'destination-out';
+            const grad = darkCtx.createRadialGradient(px, py, 0, px, py, r);
+            grad.addColorStop(0, 'rgba(0,0,0,1)');
+            grad.addColorStop(0.45, 'rgba(0,0,0,0.9)');
+            grad.addColorStop(0.75, 'rgba(0,0,0,0.3)');
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            darkCtx.fillStyle = grad;
+            darkCtx.beginPath();
+            darkCtx.arc(px, py, r, 0, Math.PI * 2);
+            darkCtx.fill();
+
+            darkCtx.globalCompositeOperation = 'source-over';
+            ctx.drawImage(darkCanvas, 0, 0);
+
+            // Тонкая каемка
+            ctx.save();
+            ctx.strokeStyle = 'rgba(100,140,200,0.08)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(px, py, r + 2, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawLevel1() {
+            // Фоны комнат
+            for (let i = 0; i < roomBgs.length; i++) {
+                if (roomBgs[i].complete) {
+                    ctx.drawImage(roomBgs[i], i * ROOM_W, 0, ROOM_W, H);
+                }
+            }
+            // Деревянные стены, потолок, пол
+            const FY = FLOOR_Y;
+            const DOOR_H = 170;
+            if (woodTex.complete) {
+                var pat = ctx.createPattern(woodTex, 'repeat');
+                ctx.save();
+                ctx.fillStyle = pat;
+                ctx.fillRect(0, FY, MAP_W, WALL);
+                ctx.fillRect(0, 0, MAP_W, WALL);
+                ctx.fillRect(0, 0, WALL, H);
+                ctx.fillRect(MAP_W - WALL, 0, WALL, H);
+                for (let i = 1; i < 5; i++) {
+                    ctx.fillRect(i * ROOM_W, 0, WALL, FY - DOOR_H);
+                }
+                ctx.restore();
+            } else {
+                ctx.fillStyle = '#555568';
+                for (const s of solids) ctx.fillRect(s.x, s.y, s.w, s.h);
+            }
+
+            // Дверные проёмы — серый проход
+            for (let i = 1; i < 5; i++) {
+                const dx = i * ROOM_W;
+                const doorTop = FY - DOOR_H;
+                ctx.fillStyle = '#1a1a22';
+                ctx.fillRect(dx, doorTop, WALL, DOOR_H);
+            }
+
+            // Названия комнат — убраны
+
+            for (const o of obstacles) {
+                if (o.sprite) {
+                    let sp = null;
+                    if (o.sprite === 'sofa') sp = spriteSofa;
+                    else if (o.sprite === 'кровать') sp = spriteKrovat;
+                    else if (o.sprite === 'тумба') sp = spriteTumba;
+                    else if (o.sprite === 'комод') sp = spriteKomod;
+                    else if (o.sprite === 'шкаф') sp = spriteShkaf;
+                    else if (o.sprite === 'bookcase') sp = spriteBookcase;
+                    else if (o.sprite === 'coffeetable') sp = spriteCoffeetable;
+                    else if (o.sprite === 'kreslo') sp = spriteKreslo;
+                    else if (o.sprite === 'refrigerator') sp = spriteRefrigerator;
+                    else if (o.sprite === 'stol') sp = spriteStol;
+                    else if (o.sprite === 'stul') sp = spriteStul;
+                    else if (o.sprite === 'taburet') sp = spriteTaburet;
+                    else if (o.sprite === 'mirror') sp = spriteMirror;
+                    else if (o.sprite === 'obuvnica') sp = spriteObuvnica;
+                    if (sp && sp.complete) {
+                        if (o.sw && o.sh) {
+                            ctx.drawImage(sp, o.x + (o.w - o.sw) / 2, o.y + (o.h - o.sh), o.sw, o.sh);
+                        } else {
+                            ctx.drawImage(sp, o.x, o.y, o.w, o.h);
+                        }
+                    } else {
+                        let fc = '#884422';
+                        if (o.hide) fc = (player.hiding && player.hideRef === o) ? '#336633' : '#664422';
+                        ctx.fillStyle = fc;
+                        ctx.fillRect(o.x, o.y, o.w, o.h);
+                        ctx.strokeStyle = o.hide ? '#886644' : '#aa6633';
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(o.x, o.y, o.w, o.h);
+                    }
+                } else {
+                let fc = '#884422';
+                if (o.hide) fc = (player.hiding && player.hideRef === o) ? '#336633' : '#664422';
+                ctx.fillStyle = fc;
+                ctx.fillRect(o.x, o.y, o.w, o.h);
+                ctx.strokeStyle = o.hide ? '#886644' : '#aa6633';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(o.x, o.y, o.w, o.h);
+                }
+                // Подписи предметов — убраны
+                if (o.hide && !player.hiding && distTo(o) < 120) {
+                    ctx.fillStyle = '#88ff88';
+                    ctx.font = '11px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'top';
+                    ctx.fillText('[E] спрятаться', o.x + o.w / 2, o.y + o.h + 5);
+                }
+            }
+
+            // Телефон на тумбочке (уровень 1)
+            if (level === 1 && bedroomPhone) {
+                if (spriteBedroomPhone.complete) {
+                    // Мигание когда звонит
+                    if (phoneRinging && Math.floor(Date.now() / 300) % 2 === 0) {
+                        ctx.save();
+                        ctx.globalAlpha = 0.6;
+                        ctx.drawImage(spriteBedroomPhone, bedroomPhone.x, bedroomPhone.y, bedroomPhone.w, bedroomPhone.h);
+                        ctx.restore();
+                    } else {
+                        ctx.drawImage(spriteBedroomPhone, bedroomPhone.x, bedroomPhone.y, bedroomPhone.w, bedroomPhone.h);
+                    }
+                }
+                // Подсказка [E] ответить — только рядом и когда звонит
+                if (nearBedroomPhone && phoneRinging && !phonePickedUp) {
+                    ctx.fillStyle = '#44ff66';
+                    ctx.font = '11px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'top';
+                    ctx.fillText('[E] ответить', bedroomPhone.x + bedroomPhone.w / 2, bedroomPhone.y + bedroomPhone.h + 5);
+                }
+            }
+
+            // Подсказка обыска — только рядом с предметом
+            if (canSearch && !hasKey && nearSearchable) {
+                ctx.fillStyle = '#ffdd44';
+                ctx.font = '11px monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'top';
+                const progress = searchHoldTimer / SEARCH_HOLD_TIME;
+                ctx.fillText('[E] обыскать ' + nearSearchable.label.toLowerCase(), nearSearchable.x + nearSearchable.w / 2, nearSearchable.y + nearSearchable.h + 4);
+                // Полоска прогресса
+                if (progress > 0) {
+                    const barW = nearSearchable.w;
+                    const barH = 4;
+                    ctx.fillStyle = '#333';
+                    ctx.fillRect(nearSearchable.x, nearSearchable.y - 8, barW, barH);
+                    ctx.fillStyle = '#ffdd44';
+                    ctx.fillRect(nearSearchable.x, nearSearchable.y - 8, barW * progress, barH);
+                }
+            }
+
+            // Дверь (спрайт) — по размеру хитбокса
+            if (!doorOpen) {
+                if (spriteDoor.complete) {
+                    ctx.drawImage(spriteDoor, exit.x + 5, exit.y + 5, exit.w - 10, exit.h - 5);
+                } else {
+                    ctx.fillStyle = '#882222';
+                    ctx.fillRect(exit.x, exit.y, exit.w, exit.h);
+                }
+                // Надпись ЗАКРЫТО — убрана
+
+                // Подсказка под дверью — только рядом
+                if (nearDoor) {
+                    ctx.fillStyle = '#44ff66';
+                    ctx.font = '11px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'top';
+                    ctx.fillText('[E] открыть дверь', exit.x + exit.w / 2, exit.y + exit.h + 4);
+                }
+
+                // Сообщение «Нужен ключ» — рисуется вверху экрана (в draw(), после restore)
+            } else {
+                // Дверь открыта — подсказка ВЫХОД
+                ctx.fillStyle = '#44ff66';
+                ctx.font = '11px monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'top';
+                ctx.fillText('ВЫХОД', exit.x + exit.w / 2, exit.y + exit.h + 4);
+            }
+        }
+
+        function drawLevel2() {
+            // Фон парка (ночь)
+            if (bgPark.complete) {
+                for (let i = 0; i < MAP_W / ROOM_W; i++) {
+                    ctx.drawImage(bgPark, i * ROOM_W, 0, ROOM_W, H);
+                }
+            }
+
+            // Пол в парке (тёмно-зелёный)
+            ctx.fillStyle = '#1a2e1a';
+            ctx.fillRect(0, FLOOR_Y, MAP_W, WALL);
+
+            for (const s of solids) {
+                if (s.isBench) {
+                    if (spriteBench.complete) {
+                        ctx.drawImage(spriteBench, s.x, s.y, s.w, s.h);
+                    } else {
+                        ctx.fillStyle = '#6b4226';
+                        ctx.fillRect(s.x, s.y, s.w, s.h);
+                        ctx.strokeStyle = '#8b5a3a';
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(s.x, s.y, s.w, s.h);
+                    }
+                }
+            }
+
+            // Поливалки и анимация водяных дуг
+            for (const sz of slowZones) {
+                const sx = sz.sprinklerX;
+                const baseY = sz.y; // уровень земли
+
+                // Поливалка (спрайт) — на земле, нижняя часть ниже пола
+                if (spriteSprinkler.complete) {
+                    ctx.drawImage(spriteSprinkler, sx - 10, baseY - 14, 20, 22);
+                } else {
+                    ctx.fillStyle = '#556655';
+                    ctx.fillRect(sx - 5, baseY - 14, 10, 20);
+                    ctx.fillStyle = '#446644';
+                    ctx.fillRect(sx - 8, baseY + 2, 16, 4);
+                }
+
+                // 7 дуг воды — от поливалки вверх по дуге
+                const halfW = sz.w / 2; // 140
+                for (let arc = 0; arc < 7; arc++) {
+                    const reach = 30 + arc * 20; // от 30 до 150
+                    const height = 18 + arc * 5;
+
+                    // Левая дуга
+                    const arcAlpha = 0.08 + Math.sin(sprinklerTimer * 0.03 + arc * 1.1) * 0.04;
+                    ctx.strokeStyle = 'rgba(100,180,255,' + arcAlpha + ')';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.moveTo(sx, baseY - 8);
+                    ctx.quadraticCurveTo(sx - reach * 0.5, baseY - 8 - height, sx - reach, baseY);
+                    ctx.stroke();
+
+                    // Правая дуга
+                    ctx.beginPath();
+                    ctx.moveTo(sx, baseY - 8);
+                    ctx.quadraticCurveTo(sx + reach * 0.5, baseY - 8 - height, sx + reach, baseY);
+                    ctx.stroke();
+
+                    // Капли вдоль дуг
+                    for (let d = 0; d < 2; d++) {
+                        const t = ((sprinklerTimer * 0.018 + d * 0.5 + arc * 0.3) % 1);
+                        // Левая дуга
+                        const lx = (1-t)*(1-t)*sx + 2*(1-t)*t*(sx - reach*0.5) + t*t*(sx - reach);
+                        const ly = (1-t)*(1-t)*(baseY-8) + 2*(1-t)*t*(baseY-8-height) + t*t*(baseY);
+                        const da = Math.sin(t * Math.PI) * 0.45;
+                        ctx.fillStyle = 'rgba(120,200,255,' + da + ')';
+                        ctx.beginPath();
+                        ctx.arc(lx, ly, 1 + Math.sin(t * Math.PI), 0, Math.PI * 2);
+                        ctx.fill();
+                        // Правая дуга
+                        const rx = (1-t)*(1-t)*sx + 2*(1-t)*t*(sx + reach*0.5) + t*t*(sx + reach);
+                        ctx.beginPath();
+                        ctx.arc(rx, ly, 1 + Math.sin(t * Math.PI), 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            }
+
+            // Выход в парке — невидимый, уровень заканчивается при достижении
+        }
+
+        function drawLevel3() {
+            // Определяем текущее состояние освещения для отрисовки
+            const isLit = lightOn && !flickerShowDark;
+
+            // Фон города — переключаем между обычным и тёмным при мигании
+            const cityBg = isLit ? bgCity : bgCityDark;
+            if (cityBg.complete) {
+                for (let i = 0; i < MAP_W / ROOM_W; i++) {
+                    ctx.drawImage(cityBg, i * ROOM_W, 0, ROOM_W, H);
+                }
+            }
+
+            // Стены — невидимые, не отрисовываем
+
+            // Пол в городе (тёмно-серый)
+            ctx.fillStyle = isLit ? '#3a3a44' : '#222228';
+            ctx.fillRect(0, FLOOR_Y, MAP_W, WALL);
+
+            // Лавочки
+            for (const s of solids) {
+                if (!s.isBench) continue;
+                if (spriteBench.complete) {
+                    ctx.drawImage(spriteBench, s.x, s.y, s.w, s.h);
+                } else {
+                    ctx.fillStyle = '#5a3a1a';
+                    ctx.fillRect(s.x, s.y, s.w, s.h);
+                    ctx.strokeStyle = '#7a5a3a';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(s.x, s.y, s.w, s.h);
+                }
+            }
+
+            // Маленькие баки
+            for (const s of solids) {
+                if (!s.isBin) continue;
+                if (spriteBin.complete) {
+                    ctx.drawImage(spriteBin, s.x, s.y, s.w, s.h);
+                } else {
+                    ctx.fillStyle = '#445544';
+                    ctx.fillRect(s.x, s.y, s.w, s.h);
+                    ctx.strokeStyle = '#667766';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(s.x, s.y, s.w, s.h);
+                }
+            }
+
+            // Большие контейнеры
+            for (const s of solids) {
+                if (!s.isBigBin) continue;
+                if (spriteBigContainer.complete) {
+                    ctx.drawImage(spriteBigContainer, s.x, s.y, s.w, s.h);
+                } else {
+                    if (player.hiding && player.hideRef === s) ctx.fillStyle = '#2a4a2a';
+                    else ctx.fillStyle = '#3a5a3a';
+                    ctx.fillRect(s.x, s.y, s.w, s.h);
+                    ctx.strokeStyle = '#5a7a5a';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(s.x, s.y, s.w, s.h);
+                }
+                // Подсказка
+                if (nearBin === s && !player.hiding) {
+                    ctx.fillStyle = '#88ff88';
+                    ctx.font = '10px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'top';
+                    ctx.fillText('[E] спрятаться', s.x + s.w / 2, s.y + s.h + 4);
+                }
+            }
+
+            // Электрощиток
+            if (electricPanel) {
+                if (spriteElectro.complete) {
+                    ctx.drawImage(spriteElectro, electricPanel.x, electricPanel.y, electricPanel.w, electricPanel.h);
+                } else {
+                    ctx.fillStyle = isLit ? '#888833' : '#553322';
+                    ctx.fillRect(electricPanel.x, electricPanel.y, electricPanel.w, electricPanel.h);
+                    ctx.strokeStyle = isLit ? '#aaaa44' : '#aa4422';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(electricPanel.x, electricPanel.y, electricPanel.w, electricPanel.h);
+                    // Panel details
+                    ctx.fillStyle = isLit ? '#666622' : '#442211';
+                    ctx.fillRect(electricPanel.x + 10, electricPanel.y + 10, electricPanel.w - 20, electricPanel.h - 20);
+                }
+                if (nearPanel && !lightOn) {
+                    ctx.fillStyle = '#ffcc44';
+                    ctx.font = '10px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'top';
+                    ctx.fillText('[E] включить', electricPanel.x + electricPanel.w / 2, electricPanel.y + electricPanel.h + 4);
+                }
+
+                // Искры из щита когда сломан
+                if (!lightOn) {
+                    for (const sp of sparks) {
+                        const alpha = sp.life / sp.maxLife;
+                        ctx.globalAlpha = alpha;
+                        ctx.fillStyle = sp.color;
+                        ctx.fillRect(sp.x - 1.5, sp.y - 1.5, 3, 3);
+                        // Свечение
+                        ctx.fillStyle = 'rgba(255,200,50,' + (alpha * 0.3) + ')';
+                        ctx.beginPath();
+                        ctx.arc(sp.x, sp.y, 5, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.globalAlpha = 1;
+                }
+            }
+
+            // Телефон-автомат + Полицейский
+            if (policeStation) {
+                // Полицейский появляется только когда полиция прибыла
+                if (stationOpen && spritePolice.complete && spritePolice.naturalWidth > 0) {
+                    const pH = 120;
+                    const pW = Math.round(spritePolice.naturalWidth * (pH / spritePolice.naturalHeight));
+                    ctx.drawImage(spritePolice, policeStation.x - pW - 15, FLOOR_Y - pH, pW, pH);
+                }
+                if (spritePhone.complete) {
+                    ctx.drawImage(spritePhone, policeStation.x, policeStation.y, policeStation.w, policeStation.h);
+                }
+                ctx.textAlign = 'center';
+                if (stationOpen) {
+                    ctx.fillStyle = '#88ffaa';
+                    ctx.font = 'bold 12px monospace';
+                    ctx.textBaseline = 'bottom';
+                    ctx.fillText('ПОЛИЦИЯ', policeStation.x + policeStation.w / 2, policeStation.y - 4);
+                    ctx.font = '10px monospace';
+                    ctx.textBaseline = 'bottom';
+                    ctx.fillText('ПРИБЫЛИ!', policeStation.x + policeStation.w / 2, policeStation.y + 8);
+                } else if (stationTimerActive && !stationOpen) {
+                    const sec = Math.ceil(stationTimer / 60);
+                    ctx.fillStyle = '#ff8844';
+                    ctx.font = '11px monospace';
+                    ctx.textBaseline = 'bottom';
+                    ctx.fillText('Прибудут: ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'), policeStation.x + policeStation.w / 2, policeStation.y - 4);
+                } else if (nearStation && !phoneCalled) {
+                    // Подпись и шкала прогресса звонка
+                    ctx.fillStyle = '#ffdd44';
+                    ctx.font = '10px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'top';
+                    ctx.fillText('[E] позвонить', policeStation.x + policeStation.w / 2, policeStation.y + policeStation.h + 4);
+                    // Шкала прогресса — над телефоном
+                    const progress = phoneHoldTimer / PHONE_HOLD_TIME;
+                    const barW = policeStation.w + 24;
+                    const barH = 5;
+                    const barX = policeStation.x - 12;
+                    const barY = policeStation.y - 14;
+                    ctx.fillStyle = '#333';
+                    ctx.fillRect(barX, barY, barW, barH);
+                    if (phoneHoldTimer > 0) {
+                        ctx.fillStyle = '#ffdd44';
+                        ctx.fillRect(barX, barY, barW * progress, barH);
+                    }
+                }
+            }
+        }
+
+        function drawManiac() {
+            if (!maniac.active) return;
+
+            // Зона видимости — убрана
+
+            // Выбор спрайта маньяка
+            let mSprite;
+            if (maniac.attacking) {
+                mSprite = mAttackFrame === 0 ? mSpriteShot1 : mSpriteShot2;
+            } else {
+                const isMoving = Math.abs(maniac.x - maniac.prevX) > 0.3;
+                if (isMoving) {
+                    const walkCycle = [mSpriteGo1, mSpriteGo3, mSpriteGo2, mSpriteGo3];
+                    mSprite = walkCycle[mWalkFrame];
+                } else {
+                    mSprite = mSpriteStay;
+                }
+            }
+
+            if (maniacSpritesLoaded && mSprite && mSprite.complete) {
+                const drawX = maniac.x + (maniac.w - M_DRAW_W) / 2;
+                const drawY = maniac.y + maniac.h - M_DRAW_H + M_FOOT_OFFSET;
+                ctx.save();
+                if (!mFacingRight) {
+                    ctx.translate(drawX + M_DRAW_W, 0);
+                    ctx.scale(-1, 1);
+                    ctx.drawImage(mSprite, 0, drawY, M_DRAW_W, M_DRAW_H);
+                } else {
+                    ctx.drawImage(mSprite, drawX, drawY, M_DRAW_W, M_DRAW_H);
+                }
+                ctx.restore();
+            } else {
+                // Fallback — прямоугольник если спрайты не загрузились
+                ctx.fillStyle = maniac.chasing ? '#ee1111' : '#cc2222';
+                ctx.fillRect(maniac.x, maniac.y, maniac.w, maniac.h);
+                ctx.strokeStyle = maniac.chasing ? '#ff2222' : '#ff4444';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(maniac.x, maniac.y, maniac.w, maniac.h);
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(maniac.x + 12, maniac.y + 20, 10, 10);
+                ctx.fillRect(maniac.x + 33, maniac.y + 20, 10, 10);
+                ctx.fillStyle = '#000';
+                ctx.fillRect(maniac.x + 15, maniac.y + 23, 5, 5);
+                ctx.fillRect(maniac.x + 36, maniac.y + 23, 5, 5);
+            }
+
+            // Восклицательный знак при погоне
+            if (maniac.chasing && !maniac.attacking) {
+                ctx.fillStyle = '#ff4444';
+                ctx.font = 'bold 12px monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'bottom';
+                ctx.fillText('!', maniac.x + maniac.w / 2, maniac.y - 5);
+            }
+
+            // Мигание маньяка убрано
+        }
+
+        function drawHUD() {
+            ctx.fillStyle = 'rgba(255,255,255,0.3)';
+            ctx.font = '14px monospace';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            const lvlNames = { 1: ': Дом', 2: ': Парк', 3: ': Город' };
+            ctx.fillText('Уровень ' + level + (lvlNames[level] || ''), 20, 15);
+
+            // Жизни (иконки сердец)
+            for (let i = 0; i < 3; i++) {
+                const hx = W - 110 + i * 30;
+                if (spriteHeart.complete) {
+                    ctx.globalAlpha = i < player.lives ? 1.0 : 0.25;
+                    ctx.drawImage(spriteHeart, hx, 22, 22, 22);
+                    ctx.globalAlpha = 1.0;
+                } else {
+                    ctx.fillStyle = i < player.lives ? '#ff4444' : '#333344';
+                    ctx.fillRect(hx, 22, 20, 20);
+                }
+            }
+
+            // Таймер полиции (уровень 3)
+            if (level === 3 && stationTimerActive && !stationOpen) {
+                const sec = Math.ceil(stationTimer / 60);
+                ctx.fillStyle = 'rgba(255,255,255,0.5)';
+                ctx.font = '13px monospace';
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'top';
+                ctx.fillText('Полиция: ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'), W - 20, 48);
+            }
+
+            // Ключ (уровень 1)
+            if (level === 1 && hasKey) {
+                if (spriteKey.complete) {
+                    ctx.drawImage(spriteKey, 20, 35, 28, 28);
+                } else {
+                    ctx.fillStyle = '#ffdd00';
+                    ctx.fillRect(20, 35, 30, 30);
+                }
+            }
+
+            // Подсказки уровень 1 — подсказки у объектов в drawLevel1
+            if (level === 1) {
+                if (nearSearchable && canSearch && !hasKey) drawHint('[E] обыскать ' + nearSearchable.label.toLowerCase(), '#ffdd44');
+            }
+
+            // Надпись ЗАМЕДЛЕНИЕ — убрана
+
+            // Свет (уровень 3) — надписи убраны
+            if (level === 3) {
+                // Полицейский таймер — отображается над телефоном в drawLevel3
+            }
+        }
+
+        function drawHint(text, color) {
+            ctx.font = '16px monospace';
+            const tw = ctx.measureText(text).width + 30;
+            ctx.fillStyle = 'rgba(0,0,0,0.6)';
+            ctx.fillRect(W / 2 - tw / 2, 50, tw, 30);
+            ctx.fillStyle = color;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, W / 2, 65);
+        }
+
+        // === ИГРОВОЙ ЦИКЛ (delta-time) ===
+        function loop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = timestamp - lastTime;
+            lastTime = timestamp;
+            // Ограничиваем dt чтобы не было «прыжков» при сворачивании
+            accumulator += Math.min(dt, 100);
+            // Фиксированный шаг: update() всегда вызывается ~60 раз/сек
+            while (accumulator >= TICK_RATE) {
+                if (gameState === 'playing') update();
+                accumulator -= TICK_RATE;
+            }
+            if (gameState === 'menu') drawMenu();
+            else if (gameState === 'ratings') drawRatings();
+            else if (gameState === 'loading') {
+                drawLoading();
+                const elapsed = timestamp - loadingStart;
+                if (elapsed >= LOADING_DURATION) {
+                    gameState = 'playing';
+                    initLevel(1);
+                    player.lives = 3;
+                    gameStartTime = performance.now();
+                    wonRatingSaved = false;
+                }
+            }
+            else draw();
+            requestAnimationFrame(loop);
+        }
+
+        function drawRatings() {
+            // Фон — тёмный
+            const grad = ctx.createLinearGradient(0, 0, 0, H);
+            grad.addColorStop(0, '#0a0a12');
+            grad.addColorStop(0.5, '#0f0a1a');
+            grad.addColorStop(1, '#0a0a12');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, W, H);
+
+            // Заголовок
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#cc1111';
+            ctx.font = 'bold 48px monospace';
+            ctx.fillText('РЕЙТИНГ', W / 2, 50);
+
+            const ratings = getRatings();
+            if (ratings.length === 0) {
+                ctx.fillStyle = '#555';
+                ctx.font = '20px monospace';
+                ctx.fillText('Пока нет завершённых игр', W / 2, H / 2 - 20);
+                ctx.fillStyle = '#444';
+                ctx.font = '16px monospace';
+                ctx.fillText('Пройди игру, чтобы увидеть результат здесь', W / 2, H / 2 + 20);
+            } else {
+                // Заголовки таблицы
+                const tableX = W / 2 - 300;
+                const tableW = 600;
+                const rowH = 36;
+                const startY = 100;
+
+                // Фон таблицы
+                ctx.fillStyle = 'rgba(0,0,0,0.4)';
+                ctx.fillRect(tableX - 10, startY - 10, tableW + 20, Math.min(ratings.length, 12) * rowH + 50);
+
+                // Заголовки колонок
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'top';
+                ctx.fillStyle = '#888';
+                ctx.font = 'bold 13px monospace';
+                ctx.fillText('#', tableX, startY);
+                ctx.fillText('Время', tableX + 50, startY);
+                ctx.fillText('Рейтинг', tableX + 200, startY);
+                ctx.fillText('Дата', tableX + 320, startY);
+
+                // Разделитель
+                ctx.strokeStyle = '#333';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(tableX - 10, startY + 22);
+                ctx.lineTo(tableX + tableW + 10, startY + 22);
+                ctx.stroke();
+
+                // Строки — последние наверху (обратный порядок)
+                const maxRows = 12;
+                const startIdx = Math.max(0, ratings.length - maxRows);
+                for (let i = ratings.length - 1; i >= startIdx; i--) {
+                    const row = ratings[i];
+                    const rowNum = ratings.length - i;
+                    const y = startY + 28 + (ratings.length - 1 - i) * rowH;
+
+                    // Подсветка лучших
+                    if (rowNum <= 3) {
+                        ctx.fillStyle = 'rgba(255,200,0,0.05)';
+                        ctx.fillRect(tableX - 10, y - 2, tableW + 20, rowH - 2);
+                    }
+
+                    ctx.textBaseline = 'top';
+                    ctx.font = '14px monospace';
+
+                    // Номер
+                    ctx.fillStyle = rowNum <= 3 ? '#ffcc44' : '#aaa';
+                    ctx.textAlign = 'left';
+                    ctx.fillText(String(rowNum) + '.', tableX, y + 2);
+
+                    // Время
+                    ctx.fillStyle = '#ddd';
+                    ctx.fillText(row.time, tableX + 50, y + 2);
+
+                    // Рейтинг (цветной)
+                    let rankColor = '#ff6644';
+                    if (row.rank === 'S') rankColor = '#ffdd00';
+                    else if (row.rank === 'A') rankColor = '#44ff66';
+                    else if (row.rank === 'B') rankColor = '#4488ff';
+                    else if (row.rank === 'C') rankColor = '#cc88ff';
+                    ctx.fillStyle = rankColor;
+                    ctx.font = 'bold 14px monospace';
+                    ctx.fillText(row.rank, tableX + 210, y + 2);
+
+                    // Дата
+                    ctx.fillStyle = '#666';
+                    ctx.font = '12px monospace';
+                    ctx.fillText(row.date || '', tableX + 320, y + 4);
+                }
+
+                if (ratings.length > maxRows) {
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = '#555';
+                    ctx.font = '12px monospace';
+                    ctx.fillText('... и ещё ' + (ratings.length - maxRows) + ' записей', W / 2, startY + 28 + maxRows * rowH + 10);
+                }
+            }
+
+            // Кнопка Назад
+            const backBtn = { x: W / 2 - 80, y: H - 70, w: 160, h: 45 };
+            const backHover = (mouseX >= backBtn.x && mouseX <= backBtn.x + backBtn.w &&
+                               mouseY >= backBtn.y && mouseY <= backBtn.y + backBtn.h);
+            const backGrad = ctx.createLinearGradient(backBtn.x, backBtn.y, backBtn.x, backBtn.y + backBtn.h);
+            if (backHover) {
+                backGrad.addColorStop(0, '#881515'); backGrad.addColorStop(1, '#551010');
+            } else {
+                backGrad.addColorStop(0, '#551010'); backGrad.addColorStop(1, '#330a0a');
+            }
+            ctx.fillStyle = 'rgba(0,0,0,0.4)';
+            ctx.fillRect(backBtn.x + 2, backBtn.y + 2, backBtn.w, backBtn.h);
+            ctx.fillStyle = backGrad;
+            ctx.fillRect(backBtn.x, backBtn.y, backBtn.w, backBtn.h);
+            ctx.strokeStyle = backHover ? '#ff4444' : '#882222';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(backBtn.x, backBtn.y, backBtn.w, backBtn.h);
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 18px monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('НАЗАД', backBtn.x + backBtn.w / 2, backBtn.y + backBtn.h / 2);
+
+            ctx.restore();
+        }
+
+        function drawMenu() {
+            // Фон — тёмный градиент
+            const grad = ctx.createLinearGradient(0, 0, 0, H);
+            grad.addColorStop(0, '#0a0a12');
+            grad.addColorStop(0.5, '#0f0a1a');
+            grad.addColorStop(1, '#0a0a12');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, W, H);
+
+            // Обновляем и рисуем частицы
+            for (const p of menuParticles) {
+                p.x += p.vx;
+                p.y += p.vy;
+                if (p.y < -10) { p.y = H + 10; p.x = Math.random() * W; }
+                if (p.x < -10) p.x = W + 10;
+                if (p.x > W + 10) p.x = -10;
+                ctx.globalAlpha = p.alpha * (0.5 + Math.sin(Date.now() * 0.002 + p.x) * 0.3);
+                ctx.fillStyle = '#cc2222';
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            // Виньетка
+            const vig = ctx.createRadialGradient(W/2, H/2, H*0.2, W/2, H/2, H*0.8);
+            vig.addColorStop(0, 'rgba(0,0,0,0)');
+            vig.addColorStop(1, 'rgba(0,0,0,0.6)');
+            ctx.fillStyle = vig;
+            ctx.fillRect(0, 0, W, H);
+
+            // Титульная надпись SCREAM RUN
+            const t = Date.now() * 0.001;
+            const flickerAlpha = 0.85 + Math.sin(t * 3) * 0.05 + Math.sin(t * 7) * 0.03;
+
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            // Тень названия
+            ctx.fillStyle = 'rgba(180,0,0,0.3)';
+            ctx.font = 'bold 90px monospace';
+            ctx.fillText('SCREAM RUN', W / 2 + 3, H / 2 - 80 + 3);
+
+            // Название
+            ctx.globalAlpha = flickerAlpha;
+            ctx.fillStyle = '#cc1111';
+            ctx.font = 'bold 90px monospace';
+            ctx.fillText('SCREAM RUN', W / 2, H / 2 - 80);
+            ctx.globalAlpha = 1;
+
+            // Подзаголовок
+            ctx.fillStyle = '#666';
+            ctx.font = '18px monospace';
+            ctx.fillText('Убеги от маньяка... или спрячься.', W / 2, H / 2 - 20);
+
+            // Кнопка НАЧАТЬ
+            const btnX = menuBtn.x, btnY = menuBtn.y, btnW = menuBtn.w, btnH = menuBtn.h;
+            const btnGrad = ctx.createLinearGradient(btnX, btnY, btnX, btnY + btnH);
+            if (menuBtnHover) {
+                btnGrad.addColorStop(0, '#cc2222');
+                btnGrad.addColorStop(1, '#881111');
+            } else {
+                btnGrad.addColorStop(0, '#881515');
+                btnGrad.addColorStop(1, '#551010');
+            }
+            // Тень кнопки
+            ctx.fillStyle = 'rgba(0,0,0,0.5)';
+            ctx.fillRect(btnX + 3, btnY + 3, btnW, btnH);
+            // Кнопка
+            ctx.fillStyle = btnGrad;
+            ctx.fillRect(btnX, btnY, btnW, btnH);
+            // Рамка
+            ctx.strokeStyle = menuBtnHover ? '#ff4444' : '#aa2222';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(btnX, btnY, btnW, btnH);
+            // Текст кнопки
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 26px monospace';
+            ctx.fillText('НАЧАТЬ', W / 2, btnY + btnH / 2);
+
+            // Кнопка РЕЙТИНГ
+            const rBtnX = ratingBtn.x, rBtnY = ratingBtn.y, rBtnW = ratingBtn.w, rBtnH = ratingBtn.h;
+            const rGrad = ctx.createLinearGradient(rBtnX, rBtnY, rBtnX, rBtnY + rBtnH);
+            if (ratingBtnHover) {
+                rGrad.addColorStop(0, '#555555'); rGrad.addColorStop(1, '#3a3a3a');
+            } else {
+                rGrad.addColorStop(0, '#444444'); rGrad.addColorStop(1, '#2a2a2a');
+            }
+            ctx.fillStyle = 'rgba(0,0,0,0.5)';
+            ctx.fillRect(rBtnX + 3, rBtnY + 3, rBtnW, rBtnH);
+            ctx.fillStyle = rGrad;
+            ctx.fillRect(rBtnX, rBtnY, rBtnW, rBtnH);
+            ctx.strokeStyle = ratingBtnHover ? '#888888' : '#555555';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(rBtnX, rBtnY, rBtnW, rBtnH);
+            ctx.fillStyle = '#aaaaaa';
+            ctx.font = 'bold 20px monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('РЕЙТИНГ', W / 2, rBtnY + rBtnH / 2);
+
+            // Управление
+            ctx.fillStyle = '#555';
+            ctx.font = '14px monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('A/D или \u2190\u2192 \u2014 Движение    |    W / \u2191 / Пробел \u2014 Прыжок    |    E \u2014 Действие    |    Esc \u2014 Пауза', W / 2, H - 25);
+
+            ctx.restore();
+        }
+
+        function drawLoading() {
+            // Тот же тёмный фон что и в меню
+            const grad = ctx.createLinearGradient(0, 0, 0, H);
+            grad.addColorStop(0, '#0a0a12');
+            grad.addColorStop(0.5, '#0f0a1a');
+            grad.addColorStop(1, '#0a0a12');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, W, H);
+
+            // Обновляем и рисуем частицы (те же что в меню)
+            for (const p of menuParticles) {
+                p.x += p.vx;
+                p.y += p.vy;
+                if (p.y < -10) { p.y = H + 10; p.x = Math.random() * W; }
+                if (p.x < -10) p.x = W + 10;
+                if (p.x > W + 10) p.x = -10;
+                ctx.globalAlpha = p.alpha * (0.5 + Math.sin(Date.now() * 0.002 + p.x) * 0.3);
+                ctx.fillStyle = '#cc2222';
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            // Прогресс загрузки (0..1)
+            const elapsed = performance.now() - loadingStart;
+            const progress = Math.min(elapsed / LOADING_DURATION, 1);
+            const pct = Math.floor(progress * 100);
+
+            // --- Сцена погони: оба бегут на месте над полосой загрузки ---
+            // Анимация кадров ходьбы
+            loadAnimTimer++;
+            if (loadAnimTimer >= 8) {
+                loadAnimTimer = 0;
+                loadAnimFrame = (loadAnimFrame + 1) % 4;
+            }
+
+            // --- Полоса загрузки ---
+            const barW = 400;
+            const barH = 20;
+            const barX = (W - barW) / 2;
+            const barY = H / 2 + 60;
+
+            // --- Персонажи над полосой (оба смотрят влево) ---
+            const feetY = barY - 30; // линия ног, ближе к полосе
+            const maniacDrawX = W / 2 - 180;
+            const playerDrawX = W / 2 + 80;
+
+            // Рисуем маньяк слева (смотрит влево)
+            const maniacFrames = [mSpriteGo1, mSpriteGo3, mSpriteGo2, mSpriteGo3];
+            const maniacSpr = maniacFrames[loadAnimFrame] || mSpriteGo1;
+            if (maniacSpr.complete) {
+                ctx.drawImage(maniacSpr, maniacDrawX, feetY - M_DRAW_H, M_DRAW_W, M_DRAW_H);
+            }
+
+            // Рисуем жертву справа (спрайт игрока, смотрит влево)
+            const playerSprites = [spriteGo1, spriteStay, spriteGo2, spriteStay];
+            const playerSpr = playerSprites[loadAnimFrame] || spriteGo1;
+            if (playerSpr.complete) {
+                ctx.drawImage(playerSpr, playerDrawX, feetY - DRAW_H, DRAW_W, DRAW_H);
+            }
+
+            // Фон полосы
+            ctx.fillStyle = '#1a1a1a';
+            ctx.fillRect(barX - 2, barY - 2, barW + 4, barH + 4);
+
+            // Заполнение (красная полоса)
+            const fillW = Math.max(0, barW * progress);
+            if (fillW > 0) {
+                const barGrad = ctx.createLinearGradient(barX, barY, barX + fillW, barY);
+                barGrad.addColorStop(0, '#cc1111');
+                barGrad.addColorStop(1, '#ff2222');
+                ctx.fillStyle = barGrad;
+                ctx.fillRect(barX, barY, fillW, barH);
+            }
+
+            // Рамка полосы
+            ctx.strokeStyle = '#661111';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(barX - 2, barY - 2, barW + 4, barH + 4);
+
+            // Проценты
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.fillStyle = '#888';
+            ctx.font = '20px monospace';
+            ctx.fillText(pct + '%', W / 2, barY + barH + 10);
+            ctx.restore();
+        }
+
+        window.addEventListener('keydown', e => {
+            if (gameState === 'menu' || gameState === 'loading' || gameState === 'ratings') return;
+            // Q — отладка: пропуск уровней
+            if (e.code === 'KeyQ' && !won && !gameOver && !dying) {
+                if (level === 1) { stopAllSounds(); initLevel(2); gameStartTime = gameStartTime || performance.now(); }
+                else if (level === 2) { stopAllSounds(); initLevel(3); }
+                else if (level === 3) { won = true; if (!gameStartTime) gameStartTime = performance.now(); }
+                return;
+            }
+            if (won) {
+                // Уровни 1 и 2 — переход дальше по любой клавише
+                if (level === 1) initLevel(2);
+                else if (level === 2) initLevel(3);
+            }
+            if (gameOver && e.code === 'KeyR') {
+                stopAllSounds();
+                player.lives = 3;
+                player.invTimer = 0;
+                gameOver = false;
+                dying = false;
+                deathFrame = 0;
+                deathTimer = 0;
+                won = false;
+                paused = false;
+                initLevel(1);
+                gameStartTime = performance.now();
+            }
+        });
+
+        gameState = 'menu';
+        requestAnimationFrame(loop);
+    </script>
+</body>
+</html>
